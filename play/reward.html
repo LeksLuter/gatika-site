@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Награда получена · Гатика · Поток</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="/assets/icon.png">
+<!-- SDK нужен только для кнопки «Вернуться в игру»: она закрывает окно Telegram -->
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root{--bg:#07100C;--panel:#0D1A14;--line:#1C3A2B;--accent:#35E07D;--dim:#7FA695;--ink:#EAF6EE}
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:'Segoe UI',system-ui,sans-serif;
+       display:flex;align-items:center;justify-content:center;padding:20px}
+  .card{width:360px;max-width:100%;background:var(--panel);border:1px solid var(--line);
+        border-radius:22px;padding:26px 20px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.55)}
+  .icon{width:74px;height:74px;margin:0 auto 16px;border-radius:50%;background:#123A24;
+        border:2px solid var(--accent);color:var(--accent);font-size:36px;line-height:70px;
+        box-shadow:0 0 22px rgba(53,224,125,.25)}
+  h1{font-size:19px;margin:0 0 8px}
+  p{font-size:13px;line-height:1.5;color:var(--dim);margin:0 0 18px}
+  .btn{display:inline-block;width:100%;padding:12px 16px;border:0;border-radius:14px;
+       background:var(--accent);color:#06210F;font-weight:800;font-size:14px;cursor:pointer}
+  .btn[hidden]{display:none}
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="icon">✓</div>
+    <h1>Награда получена</h1>
+    <p>Ролик досмотрен. Бустер уже действует — вернитесь в игру и продолжайте поток.</p>
+    <button class="btn" id="back" hidden>Вернуться в игру</button>
+  </div>
+<script>
+// Это адрес из поля Reward URL в кабинете Adsgram (https://gatika.ru/play/reward.html?userid=[userId]).
+// Adsgram шлёт сюда GET, когда ролик досмотрен. Награду начисляет сама игра сразу после
+// ответа рекламного модуля, поэтому страница только подтверждает: ничего не пишем и не храним.
+const TG = window.Telegram && window.Telegram.WebApp;
+if (TG) {
+  try { TG.ready(); TG.expand(); } catch (e) {}
+  // Кнопка имеет смысл только внутри Telegram: в браузере закрывать нечего
+  if (TG.close && TG.initData !== undefined) {
+    const b = document.getElementById('back');
+    b.hidden = false;
+    b.addEventListener('click', () => TG.close());
+  }
+}
+</script>
+</body>
+</html>
