@@ -4,5 +4,5 @@
 window.GATIKA_PLAY = {
   // blockId блока типа Reward из кабинета Adsgram (https://partner.adsgram.ai).
   // Пусто — кнопки «Смотреть» работают в демо-режиме без показа рекламы.
-  adsgramBlockId: '',
+  adsgramBlockId: '66558',
 };
