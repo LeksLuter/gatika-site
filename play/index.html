@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Гатика · Поток</title>
+<meta name="description" content="Гатика · Поток — игра, в которой токены меняют на премиум-минуты Гатики.">
+<link rel="icon" type="image/png" href="/assets/icon.png">
+<link rel="apple-touch-icon" href="/assets/icon.png">
+<!-- SDK Telegram Mini App: разворачивает окно на весь экран и даёт данные пользователя -->
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="config.js"></script>
+<style>
+  :root{--bg:#07100C;--panel:#0D1A14;--line:#1C3A2B;--accent:#35E07D;--dim:#7FA695;
+        --warn:#D8A657;--danger:#E0555F;--ink:#EAF6EE;--violet:#C7B0FF;--violetb:#2B2145}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{min-height:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:'Segoe UI',system-ui,sans-serif;
+       display:flex;justify-content:center;padding:12px 12px calc(16px + env(safe-area-inset-bottom))}
+  .phone{width:420px;max-width:100%;border:1px solid var(--line);border-radius:26px;
+         padding:14px 14px 18px;box-shadow:0 24px 60px rgba(0,0,0,.55);position:relative;
+         overflow:hidden;align-self:flex-start}
+  /* В Telegram (и на узком экране) рамка не нужна: страница занимает весь экран */
+  .tg .phone,body.tg .phone{border:0;border-radius:0;box-shadow:none;padding:10px 12px 18px;width:100%}
+  body.tg{padding:0;padding-top:env(safe-area-inset-top)}
+  @media (max-width:480px){.phone{border:0;border-radius:0;box-shadow:none;width:100%}}
+  .top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px}
+  .brand{font-size:15px;font-weight:800;letter-spacing:.6px}
+  .sub{font-size:10.5px;color:var(--dim);margin-top:2px}
+  .balance{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 10px;
+           font-weight:800;font-size:15px;color:var(--accent);white-space:nowrap}
+  .balance small{color:var(--dim);font-weight:600;font-size:10px;margin-left:4px}
+  .minutes{display:flex;justify-content:space-between;align-items:center;
+           background:linear-gradient(180deg,#14301F,#0D1A14);border:1px solid #2A5B41;border-radius:12px;
+           padding:8px 10px;font-size:11.5px;color:var(--dim);margin-bottom:10px}
+  .minutes b{color:var(--accent);font-size:13px}
+  .stage{position:relative;height:300px;margin:0 auto 6px}
+  .ring{position:absolute;left:50%;top:50%;width:262px;height:262px;margin:-131px 0 0 -131px;
+        border:1px dashed #1F4030;border-radius:50%}
+  .ring2{position:absolute;left:50%;top:50%;width:150px;height:150px;margin:-75px 0 0 -75px;
+         border:1px solid #163023;border-radius:50%;transition:box-shadow .3s}
+  .node{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px;border-radius:18px;
+        display:grid;place-items:center;font-weight:800;font-size:12px;cursor:pointer;user-select:none;
+        background:var(--panel);border:2px solid var(--line);color:var(--dim);transition:transform .08s,background .2s}
+  .node:active{transform:scale(.94)}
+  .node .lbl{font-size:9px;font-weight:700;opacity:.8;margin-top:-2px}
+  .node.on{background:#123A24;border-color:#245C3A;color:var(--accent);box-shadow:0 0 18px rgba(53,224,125,.25)}
+  .node.front{background:#14301F;border-color:var(--accent);color:var(--accent)}
+  .node.hot{background:#3A1F23;border-color:#6B2F36;color:var(--danger);animation:pulse 1s ease-in-out infinite}
+  .node.done{opacity:.45}
+  @keyframes pulse{50%{transform:scale(1.1)}}
+  .n1{transform:rotate(0deg) translate(131px) rotate(0deg)} .n2{transform:rotate(60deg) translate(131px) rotate(-60deg)}
+  .n3{transform:rotate(120deg) translate(131px) rotate(-120deg)} .n4{transform:rotate(180deg) translate(131px) rotate(-180deg)}
+  .n5{transform:rotate(240deg) translate(131px) rotate(-240deg)} .n6{transform:rotate(300deg) translate(131px) rotate(-300deg)}
+  .combo{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none}
+  .combo b{display:block;font-size:30px;line-height:1;color:var(--accent)}
+  .combo span{font-size:9.5px;color:var(--dim);letter-spacing:1px}
+  .combo em{display:block;font-style:normal;font-size:10px;color:var(--warn);margin-top:3px;min-height:12px}
+  .float{position:absolute;left:50%;top:42%;transform:translateX(-50%);font-size:26px;font-weight:800;
+         color:var(--accent);pointer-events:none;animation:up 1s ease-out forwards;text-shadow:0 2px 0 #03110A}
+  @keyframes up{0%{opacity:0;transform:translate(-50%,8px) scale(.7)}20%{opacity:1;transform:translate(-50%,0) scale(1.05)}
+                100%{opacity:0;transform:translate(-50%,-70px) scale(1)}}
+  .bar{height:7px;background:#0A1712;border:1px solid var(--line);border-radius:99px;overflow:hidden;margin:2px 0 10px}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,#1F7A4A,var(--accent));transition:width .4s}
+  .cap{display:flex;justify-content:space-between;font-size:10px;color:var(--dim);margin-bottom:3px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:8px}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .row+.row{margin-top:8px;padding-top:8px;border-top:1px dashed #163023}
+  .t{font-size:12px;font-weight:700}.s{font-size:10px;color:var(--dim);margin-top:1px}
+  .btn{border-radius:10px;padding:7px 11px;font:inherit;font-size:11px;font-weight:800;cursor:pointer;
+       background:#14301F;color:var(--accent);border:1px solid #2A5B41;white-space:nowrap}
+  .btn:active{transform:scale(.96)}
+  .btn.ad{background:var(--violetb);color:var(--violet);border-color:#4B3A7A}
+  .btn.gold{background:#2E2411;color:var(--warn);border-color:#5A4722}
+  .btn.off{opacity:.45;pointer-events:none}
+  .btn.wait{opacity:.6;pointer-events:none}
+  .tag{display:inline-block;font-size:9px;font-weight:800;border-radius:6px;padding:1px 5px;background:var(--violetb);
+       color:var(--violet);margin-left:4px;vertical-align:1px}
+  .tag.g{background:#2E2411;color:var(--warn)}
+  .convert{background:linear-gradient(180deg,#14301F,#0D1A14);border:1px solid #2A5B41;border-radius:14px;padding:10px}
+  .tabbar{display:flex;gap:4px;margin:10px 0 6px}
+  .tab{flex:1;text-align:center;font-size:10.5px;font-weight:800;padding:6px 2px;border-radius:9px;
+       color:var(--dim);cursor:pointer;border:1px solid transparent}
+  .tab.on{color:var(--accent);background:#0F2418;border-color:#2A5B41}
+  .view{display:none}.view.on{display:block}
+  .ach{display:flex;gap:8px;align-items:center;margin-top:7px}
+  .ach .dot{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:#0F2418;
+            border:1px solid #2A5B41;font-size:16px;flex:none}
+  .ach.locked .dot{background:#0A1712;border-color:var(--line);filter:grayscale(1);opacity:.55}
+  .ach .nm{font-size:11.5px;font-weight:700}.ach .ds{font-size:9.5px;color:var(--dim)}
+  .legend{font-size:9.5px;color:var(--dim);line-height:1.45;margin-top:8px}
+  .toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);
+         background:#14301F;border:1px solid #2A5B41;border-radius:12px;padding:8px 14px;font-size:11.5px;opacity:0;
+         transition:.25s;pointer-events:none;white-space:nowrap;z-index:20;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
+  .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+  .lvl{display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--dim);margin-bottom:8px}
+  .lvl .b{flex:1;height:6px;background:#0A1712;border:1px solid var(--line);border-radius:99px;overflow:hidden}
+  .lvl .b i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+</style>
+</head>
+<body>
+<div class="phone" id="phone">
+  <div class="top">
+    <div><div class="brand">ГАТИКА · ПОТОК</div><div class="sub">жми каналы и меняй токены на минуты</div></div>
+    <div class="balance"><span id="tokens">0</span> <small>токенов</small></div>
+  </div>
+
+  <div class="lvl"><span id="lvName">Новичок</span><span class="b"><i id="lvBar"></i></span><span id="lvTxt">ур. 1</span></div>
+
+  <div class="minutes">
+    <span>Премиум-минуты</span>
+    <span><b id="minLeft">0 мин</b> · <span id="minSub">обменяй токены</span></span>
+  </div>
+
+  <div class="tabbar" id="tabbar">
+    <div class="tab on" data-v="play">Игра</div>
+    <div class="tab" data-v="shop">Улучшения</div>
+    <div class="tab" data-v="quest">Задания</div>
+    <div class="tab" data-v="ach">Достижения</div>
+  </div>
+
+  <!-- ==== ИГРА ==== -->
+  <div class="view on" id="v-play">
+    <div class="stage" id="stage">
+      <div class="ring"></div><div class="ring2" id="ring2"></div>
+      <div class="node n1" data-ch="0">1<span class="lbl">прямой</span></div>
+      <div class="node n2" data-ch="1">2<span class="lbl">обход</span></div>
+      <div class="node n3" data-ch="2">3<span class="lbl">туннель</span></div>
+      <div class="node n4" data-ch="3">4<span class="lbl">релей</span></div>
+      <div class="node n5" data-ch="4">5<span class="lbl">запас</span></div>
+      <div class="node n6" data-ch="5">6<span class="lbl">резерв</span></div>
+      <div class="combo"><b id="combo">×1</b><span>ЦЕПОЧКА</span><em id="hint">тапай разные каналы</em></div>
+      <div id="floats"></div>
+    </div>
+    <div class="cap"><span>до события</span><span id="tick">00:10</span></div>
+    <div class="bar"><i id="tickBar" style="width:100%"></i></div>
+
+    <div class="card">
+      <div class="row">
+        <div><div class="t">Офлайн-доход</div><div class="s" id="offlineSub">+0 ток · копилось 0 мин</div></div>
+        <button class="btn" id="offlineBtn">Забрать</button>
+      </div>
+      <div class="row">
+        <div><div class="t">×2 токенов<span class="tag">ролик</span></div><div class="s" id="x2Sub">на 60 сек · 2 из 2 сегодня</div></div>
+        <button class="btn ad" data-boost="x2">Смотреть</button>
+      </div>
+      <div class="row">
+        <div><div class="t">Щит на один сбой<span class="tag">ролик</span></div><div class="s" id="shieldSub">не потерять цепочку</div></div>
+        <button class="btn ad" data-boost="shield">Смотреть</button>
+      </div>
+      <div class="row">
+        <div><div class="t">Переброс сбоя<span class="tag">ролик</span></div><div class="s">смена проблемного канала</div></div>
+        <button class="btn ad" data-boost="reroll">Смотреть</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==== УЛУЧШЕНИЯ ==== -->
+  <div class="view" id="v-shop">
+    <div class="card">
+      <div class="row"><div><div class="t">Ускоритель потока</div><div class="s" id="u1Sub">+15% токенов · ур. 0</div></div>
+        <button class="btn gold" data-up="speed" id="u1Btn">120</button></div>
+      <div class="row"><div><div class="t">Седьмой канал</div><div class="s">больше комбинаций без повторов</div></div>
+        <button class="btn gold" data-up="channel" id="u2Btn">800</button></div>
+      <div class="row"><div><div class="t">Офлайн-часы</div><div class="s" id="u3Sub">копилка 2 ч → 4 ч</div></div>
+        <button class="btn gold" data-up="offline" id="u3Btn">400</button></div>
+      <div class="row"><div><div class="t">Терпение фильтра</div><div class="s" id="u4Sub">штраф за повтор мягче</div></div>
+        <button class="btn gold" data-up="tolerance" id="u4Btn">300</button></div>
+      <div class="row"><div><div class="t">Авто-кликер</div><div class="s" id="u5Sub">1 тап/сек сам · ур. 0</div></div>
+        <button class="btn gold" data-up="auto" id="u5Btn">1000</button></div>
+    </div>
+    <div class="legend">Улучшения тратят токены и умножают добычу. Авто-кликер работает и в фоне, пока игра открыта.</div>
+  </div>
+
+  <!-- ==== ЗАДАНИЯ ==== -->
+  <div class="view" id="v-quest">
+    <div class="card" id="missions"></div>
+    <div class="card">
+      <div class="row"><div><div class="t">Ежедневная прокрутка</div><div class="s" id="spinSub">1 бесплатная · 0 за ролик</div></div>
+        <button class="btn" id="spinBtn">Крутить</button></div>
+      <div class="row"><div><div class="t">Серия дней</div><div class="s" id="streakSub">1 день</div></div>
+        <button class="btn gold" id="streakBtn">Бонус дня</button></div>
+    </div>
+  </div>
+
+  <!-- ==== ДОСТИЖЕНИЯ ==== -->
+  <div class="view" id="v-ach">
+    <div class="card" id="achList"></div>
+  </div>
+
+  <div class="convert" style="margin-top:8px">
+    <div class="row">
+      <div><div class="t">Обмен на минуты</div><div class="s" id="exSub">500 ток = 5 мин · сегодня 0 из 30 мин</div></div>
+      <button class="btn" id="exBtn">Обменять</button>
+    </div>
+  </div>
+
+  <div class="legend">Повтор по одному каналу режет награду («фильтр учится») и может вызвать <b>сбой</b>.
+    Чередование каналов растит цепочку. Минуты в веб-версии пока локальные: серверное зачисление в Гатику — следующий шаг.</div>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+// ===== Telegram Mini App: развернуть окно, задать цвета =====
+const TG = window.Telegram && window.Telegram.WebApp;
+if (TG && TG.initData !== undefined) {
+  document.body.classList.add('tg');
+  try {
+    TG.ready(); TG.expand();
+    if (TG.setHeaderColor) TG.setHeaderColor('#07100C');
+    if (TG.setBackgroundColor) TG.setBackgroundColor('#07100C');
+    if (TG.disableVerticalSwipes) TG.disableVerticalSwipes();
+  } catch (e) {}
+}
+// Пользователь Telegram: id нужен серверу, чтобы начислять минуты на его учётку
+const TG_USER = (TG && TG.initDataUnsafe && TG.initDataUnsafe.user) ? TG.initDataUnsafe.user : null;
+
+// ===== Реклама Adsgram (модуль Reward) =====
+// Пока config.js не заполнен (adsgramBlockId пуст), кнопки «Смотреть» работают
+// как демо. После регистрации площадки в Adsgram владелец вписывает blockId.
+const AD_CFG = window.GATIKA_PLAY || {};
+let adController = null;
+function initAds() {
+  const id = String(AD_CFG.adsgramBlockId || '').trim();
+  if (!id) return;
+  const s = document.createElement('script');
+  s.src = 'https://sad.adsgram.ai/js/sad.min.js';
+  s.onload = () => {
+    try { adController = window.Adsgram.init({ blockId: id }); } catch (e) { adController = null; }
+  };
+  document.head.appendChild(s);
+}
+function showAd() {
+  return new Promise((resolve, reject) => {
+    const id = String(AD_CFG.adsgramBlockId || '').trim();
+    if (!id) { setTimeout(() => resolve({ demo: true, done: true }), 250); return; }
+    if (!adController) { reject(new Error('Реклама ещё загружается, повтори')); return; }
+    adController.show().then((res) => {
+      // Adsgram отдаёт done только за досмотренный ролик
+      if (res && (res.done || res.status === 'success')) resolve(res);
+      else reject(new Error('ролик не досмотрен'));
+    }).catch(() => reject(new Error('ролик не показан')));
+  });
+}
+initAds();
+
+const SAVE_KEY = 'gatika-potok-web-v1';
+const S = {
+  tokens: 0, combo: 1, lastCh: -1, repeats: 0, failCh: -1, shield: false,
+  x2Until: 0, adX2: 2, adDay: new Date().toDateString(), spinFree: 1, spinAd: 0,
+  up: { speed: 0, channel: 0, offline: 0, tolerance: 0, auto: 0 },
+  minsToday: 0, offlineMin: 0, offlineMax: 120, level: 1, xp: 0,
+  missions: [{ id: 'combo10', t: 'Собери ×10', done: false, r: 100 },
+             { id: 'taps50', t: '50 тапов', done: false, r: 80 },
+             { id: 'ad1', t: 'Посмотри 1 ролик', done: false, r: 150 }],
+  taps: 0, ach: [
+    { id: 'first', n: 'Первый тап', d: 'начало потока', got: true, ic: '⚡' },
+    { id: 'c10', n: 'Цепочка ×10', d: 'десять разных каналов', got: false, ic: '🔗' },
+    { id: 'm10', n: '10 минут', d: 'обменял токены на минуты', got: false, ic: '⏱' },
+    { id: 'rich', n: 'Ускоритель III', d: 'улучшение скорости до ур. 3', got: false, ic: '🚀' },
+    { id: 'ads5', n: 'Пять роликов', d: 'реклама за день', got: false, ic: '📺' },
+  ],
+  adViews: 0,
+};
+// Сохранение прогресса в localStorage: Telegram может перезагрузить страницу
+function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
+function load() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return;
+    const d = JSON.parse(raw);
+    for (const k of Object.keys(S)) if (k in d && d[k] !== null && typeof d[k] === typeof S[k]) S[k] = d[k];
+    if (!S.up || typeof S.up !== 'object') S.up = { speed: 0, channel: 0, offline: 0, tolerance: 0, auto: 0 };
+  } catch (e) {}
+}
+load();
+
+const NAMES = ['Новичок', 'Оператор', 'Инженер', 'Архитектор', 'Мастер потока', 'Легенда'];
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e4 ? (n / 1e3).toFixed(1) + 'K' : String(n);
+let toastT = 0;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1600); }
+function xpNeed() { return 100 + (S.level - 1) * 120; }
+function addXp(n) { S.xp += n; while (S.xp >= xpNeed()) { S.xp -= xpNeed(); S.level++; toast('Уровень ' + S.level + ': ' + NAMES[Math.min(NAMES.length - 1, S.level - 1)]); } render(); }
+function multiplier() { return S.combo * (1 + S.up.speed * 0.15); }
+function dailyReset() { const d = new Date().toDateString(); if (d !== S.adDay) { S.adDay = d; S.adX2 = 2; S.spinAd = 0; S.spinFree = 1; S.minsToday = 0; } }
+function nodes() { return [...document.querySelectorAll('.node')]; }
+function render() {
+  dailyReset();
+  $('tokens').textContent = fmt(S.tokens);
+  $('combo').textContent = '×' + S.combo;
+  $('hint').textContent = S.failCh >= 0 ? 'сбой: тапни красный канал!' :
+    S.repeats > 0 ? 'фильтр привык: смени канал' : 'тапай разные каналы';
+  $('ring2').style.boxShadow = '0 0 ' + Math.min(40, S.combo * 3) + 'px rgba(53,224,125,' + Math.min(.5, S.combo * .03) + ')';
+  nodes().forEach((n, i) => {
+    n.classList.toggle('hot', i === S.failCh);
+    n.classList.toggle('done', i === S.lastCh && S.failCh < 0);
+    n.classList.toggle('on', i <= 1 + S.up.channel + 3 || i < 3);
+  });
+  $('minLeft').textContent = S.minsToday + ' мин';
+  $('minSub').textContent = S.minsToday ? 'сегодня начислено' : 'обменяй токены';
+  $('exSub').textContent = '500 ток = 5 мин · сегодня ' + S.minsToday + ' из 30 мин';
+  $('exBtn').classList.toggle('off', S.tokens < 500 || S.minsToday >= 30);
+  $('offlineSub').textContent = '+' + fmt(S.offlineMin * 20) + ' ток · копилось ' + S.offlineMin + ' мин из ' + S.offlineMax;
+  $('x2Sub').textContent = (S.x2Until > Date.now() ? 'активно ещё ' + Math.ceil((S.x2Until - Date.now()) / 1000) + ' с · ' : 'на 60 сек · ') + S.adX2 + ' из 2 сегодня';
+  $('shieldSub').textContent = S.shield ? 'щит заряжен' : 'не потерять цепочку';
+  $('lvName').textContent = NAMES[Math.min(NAMES.length - 1, S.level - 1)];
+  $('lvTxt').textContent = 'ур. ' + S.level;
+  $('lvBar').style.width = Math.min(100, S.xp / xpNeed() * 100) + '%';
+  // магазин
+  const costs = { speed: 120 * Math.pow(2, S.up.speed), channel: 800, offline: 400, tolerance: 300, auto: 1000 };
+  for (const k of ['speed', 'channel', 'offline', 'tolerance', 'auto']) {
+    const btn = $(({speed:'u1Btn',channel:'u2Btn',offline:'u3Btn',tolerance:'u4Btn',auto:'u5Btn'})[k]);
+    btn.textContent = costs[k]; btn.classList.toggle('off', S.tokens < costs[k] ||
+      (k === 'channel' && S.up.channel > 0) || (k === 'auto' && S.up.auto > 0));
+  }
+  $('u1Sub').textContent = '+15% токенов · ур. ' + S.up.speed;
+  $('u3Sub').textContent = 'копилка ' + (2 + S.up.offline * 2) + ' ч';
+  $('u4Sub').textContent = 'штраф за повтор ' + (S.up.tolerance ? 'мягче' : 'обычный');
+  $('u5Sub').textContent = S.up.auto ? S.up.auto + ' тап/сек сам' : '1 тап/сек сам · ур. 0';
+  // задания
+  $('missions').innerHTML = S.missions.map(m =>
+    `<div class="row"><div><div class="t">${m.t}</div><div class="s">награда ${m.r} ток</div></div>
+     <button class="btn ${m.done ? 'off' : ''}" data-mis="${m.id}">${m.done ? 'Готово' : 'Забрать'}</button></div>`).join('');
+  $('spinSub').textContent = S.spinFree + ' бесплатная · ' + S.spinAd + ' за ролик';
+  $('streakSub').textContent = (1 + Math.floor(S.level / 2)) + ' день';
+  // достижения
+  $('achList').innerHTML = S.ach.map(a =>
+    `<div class="ach ${a.got ? '' : 'locked'}"><div class="dot">${a.ic}</div>
+     <div><div class="nm">${a.n}</div><div class="ds">${a.d}</div></div>
+     <div style="margin-left:auto;font-size:10px;color:var(--dim)">${a.got ? '✓' : '…'}</div></div>`).join('');
+}
+function float(txt, color) {
+  const f = document.createElement('div'); f.className = 'float'; f.textContent = txt;
+  f.style.color = color || 'var(--accent)';
+  f.style.left = (35 + Math.random() * 30) + '%'; f.style.top = (30 + Math.random() * 20) + '%';
+  $('floats').appendChild(f); setTimeout(() => f.remove(), 1000);
+}
+function tapChannel(i) {
+  if (S.failCh >= 0) {
+    if (i === S.failCh) {
+      S.failCh = -1;
+      if (!S.shield) { S.combo = Math.max(1, Math.floor(S.combo / 2)); toast('сбой погашен, цепочка ×' + S.combo); }
+      else { S.shield = false; toast('щит сработал: цепочка ×' + S.combo + ' цела'); }
+      float('+' + fmt(30 * multiplier()) + ' ✓');
+      S.tokens += 30 * multiplier();
+    } else { toast('сначала погаси красный канал'); }
+    render(); return;
+  }
+  S.taps++;
+  if (i === S.lastCh) {
+    S.repeats++;
+    const penalty = S.up.tolerance ? 0.6 : 0.4;
+    S.combo = Math.max(1, Math.round(S.combo * penalty));
+    if (S.repeats >= 3 && Math.random() < .5) {
+      S.failCh = (i + 1 + Math.floor(Math.random() * 5)) % 6;
+      float('СБОЙ', 'var(--danger)');
+      S.repeats = 0; render(); return;
+    }
+    toast('повтор: фильтр привык (−)');
+  } else {
+    S.repeats = 0;
+    S.combo = Math.min(99, S.combo + 1);
+  }
+  S.lastCh = i;
+  let gain = Math.round(10 * multiplier() * (S.x2Until > Date.now() ? 2 : 1));
+  S.tokens += gain;
+  float('+' + fmt(gain));
+  if (S.combo >= 10) markAch('c10');
+  if (S.taps >= 50) completeMis('taps50');
+  if (S.combo >= 10) completeMis('combo10');
+  addXp(2); render();
+}
+nodes().forEach((n, i) => n.addEventListener('click', () => tapChannel(i)));
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.remove('on'));
+  document.querySelectorAll('.view').forEach(x => x.classList.remove('on'));
+  t.classList.add('on'); $('v-' + t.dataset.v).classList.add('on');
+}));
+
+// Бусты за ролик: показ через Adsgram, награда только после досмотра
+document.querySelectorAll('[data-boost]').forEach(b => b.addEventListener('click', async () => {
+  const kind = b.dataset.boost;
+  // Общий лимит 2 ролика в день на все бусты: проверяем до показа
+  if (S.adX2 <= 0) return toast('лимит роликов на сегодня');
+  b.classList.add('wait');
+  try {
+    await showAd();
+  } catch (e) {
+    b.classList.remove('wait');
+    return toast(e.message || 'реклама не показана');
+  }
+  b.classList.remove('wait');
+  S.adX2--;
+  if (kind === 'x2') S.x2Until = Date.now() + 60000;
+  if (kind === 'shield') S.shield = true;
+  if (kind === 'reroll' && S.failCh >= 0) S.failCh = (S.failCh + 1) % 6;
+  S.adViews++; if (S.adViews >= 5) markAch('ads5'); completeMis('ad1');
+  toast(AD_CFG.adsgramBlockId ? 'ролик просмотрен' : 'ролик просмотрен (демо)');
+  save(); render();
+}));
+$('offlineBtn').addEventListener('click', () => {
+  if (S.offlineMin <= 0) return toast('пока нечего забирать');
+  const got = S.offlineMin * 20; S.tokens += got; S.offlineMin = 0; float('+' + fmt(got)); save(); render();
+});
+document.querySelectorAll('[data-up]').forEach(b => b.addEventListener('click', () => {
+  const k = b.dataset.up, costs = { speed: 120 * Math.pow(2, S.up.speed), channel: 800, offline: 400, tolerance: 300, auto: 1000 };
+  if (S.tokens < costs[k]) return;
+  S.tokens -= costs[k]; S.up[k]++;
+  if (k === 'offline') S.offlineMax = 120 + S.up.offline * 120;
+  if (k === 'speed' && S.up.speed >= 3) markAch('rich');
+  toast('улучшение куплено'); save(); render();
+}));
+document.addEventListener('click', (e) => {
+  const mis = e.target.dataset && e.target.dataset.mis;
+  if (mis) { const m = S.missions.find(x => x.id === mis);
+    const ok = m.id === 'combo10' ? S.combo >= 10 : m.id === 'taps50' ? S.taps >= 50 : S.adViews >= 1;
+    if (!ok) return toast('ещё не выполнено');
+    m.done = true; S.tokens += m.r; float('+' + m.r); save(); render(); }
+});
+$('spinBtn').addEventListener('click', () => {
+  if (S.spinFree > 0) S.spinFree--; else if (S.spinAd > 0) S.spinAd--; else return toast('прокрутки кончились');
+  const prizes = [100, 250, 500, 50, 150, 1000];
+  const p = prizes[Math.floor(Math.random() * prizes.length)];
+  S.tokens += p; toast('выпало ' + p + ' токенов'); addXp(5); save(); render();
+});
+$('streakBtn').addEventListener('click', () => { S.tokens += 200; toast('бонус дня: +200'); save(); render(); });
+$('exBtn').addEventListener('click', () => {
+  if (S.tokens < 500) return toast('нужно 500 токенов');
+  if (S.minsToday >= 30) return toast('дневной потолок 30 мин');
+  S.tokens -= 500; S.minsToday += 5; if (S.minsToday >= 10) markAch('m10');
+  toast('+5 премиум-минут'); save(); render();
+});
+function markAch(id) { const a = S.ach.find(x => x.id === id); if (a && !a.got) { a.got = true; toast('достижение: ' + a.n); } }
+function completeMis(id) { const m = S.missions.find(x => x.id === id); if (m && !m.done) m.done = true; }
+// тикер: событие-«сбой» каждые 10 секунд без тапов, офлайн-доход, авто-кликер
+let tickLeft = 10;
+setInterval(() => {
+  render();
+  if (S.failCh < 0 && --tickLeft <= 0) {
+    tickLeft = 10;
+    if (S.combo > 1) { S.failCh = Math.floor(Math.random() * 6); toast('сбой в канале ' + (S.failCh + 1)); }
+  }
+  $('tick').textContent = '00:' + String(Math.max(0, tickLeft)).padStart(2, '0');
+  $('tickBar').style.width = (tickLeft / 10 * 100) + '%';
+  S.offlineMin = Math.min(S.offlineMax, S.offlineMin + 1 / 60);
+  if (S.up.auto && S.failCh < 0) tapChannel((S.lastCh + 1 + Math.floor(Math.random() * 5)) % 6);
+  save();
+}, 1000);
+render();
+</script>
+</body>
+</html>
