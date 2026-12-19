@@ -196,7 +196,7 @@
   </div>
 
   <div class="legend">Повтор по одному каналу режет награду («фильтр учится») и может вызвать <b>сбой</b>.
-    Чередование каналов растит цепочку. Минуты в веб-версии пока локальные: серверное зачисление в Гатику — следующий шаг.</div>
+    Чередование каналов растит цепочку. Минуты обмениваются через сервер и начисляются на твой Telegram ID в Гатике.</div>
 
   <div class="toast" id="toast"></div>
 </div>
@@ -262,7 +262,46 @@ const S = {
     { id: 'ads5', n: 'Пять роликов', d: 'реклама за день', got: false, ic: '📺' },
   ],
   adViews: 0,
+  // Серверные значения (приходят из /v1/bonus/state и /v1/bonus/game)
+  gameLeft: null, serverMin: null,
 };
+const GAME_PER_DAY = 6, GAME_MIN = 5; // 6 обменов по 5 мин = 30 мин в день
+// Адреса API: основной сервер шлюза и резервный воркер.
+const API_HOSTS = ['https://api.gatika.ru:8443', 'https://gatika-access.goldklonleks.workers.dev'];
+async function apiGet(path) {
+  let lastErr = null;
+  for (const host of API_HOSTS) {
+    try {
+      const r = await fetch(host + path);
+      if (!r.ok) { lastErr = new Error('http ' + r.status); continue; }
+      return await r.json();
+    } catch (e) { lastErr = e; }
+  }
+  throw lastErr || new Error('network');
+}
+async function apiPost(path, body) {
+  let lastErr = null;
+  for (const host of API_HOSTS) {
+    try {
+      const r = await fetch(host + path, {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+      });
+      if (r.status >= 500 && r.status !== 503) { lastErr = new Error('http ' + r.status); continue; }
+      return await r.json();
+    } catch (e) { lastErr = e; }
+  }
+  throw lastErr || new Error('network');
+}
+// Состояние минут с сервера: остаток в Гатике и сколько обменов осталось сегодня.
+async function refreshFromServer() {
+  if (!TG_USER || !TG || !TG.initData) return;
+  try {
+    const st = await apiGet('/v1/bonus/state?uid=' + encodeURIComponent('tg:' + TG_USER.id));
+    if (typeof st.remainingMin === 'number') S.serverMin = st.remainingMin;
+    if (typeof st.gameLeftToday === 'number') { S.gameLeft = st.gameLeftToday; S.minsToday = (GAME_PER_DAY - st.gameLeftToday) * GAME_MIN; }
+  } catch (e) { /* без сервера остаются прошлые значения */ }
+  render();
+}
 // Сохранение прогресса в localStorage: Telegram может перезагрузить страницу
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
 function load() {
@@ -298,10 +337,12 @@ function render() {
     n.classList.toggle('done', i === S.lastCh && S.failCh < 0);
     n.classList.toggle('on', i <= 1 + S.up.channel + 3 || i < 3);
   });
-  $('minLeft').textContent = S.minsToday + ' мин';
-  $('minSub').textContent = S.minsToday ? 'сегодня начислено' : 'обменяй токены';
-  $('exSub').textContent = '500 ток = 5 мин · сегодня ' + S.minsToday + ' из 30 мин';
-  $('exBtn').classList.toggle('off', S.tokens < 500 || S.minsToday >= 30);
+  $('minLeft').textContent = (S.serverMin === null ? '—' : S.serverMin) + ' мин';
+  $('minSub').textContent = TG_USER ? 'в Гатике' : 'открой в Telegram';
+  const noTg = !TG_USER || !TG || !TG.initData;
+  $('exSub').textContent = noTg ? 'обмен работает в Telegram: открой игру через бота'
+    : '500 ток = ' + GAME_MIN + ' мин · сегодня ' + S.minsToday + ' из ' + (GAME_PER_DAY * GAME_MIN) + ' мин' + (S.gameLeft === null ? '' : ' · осталось обменов: ' + S.gameLeft);
+  $('exBtn').classList.toggle('off', noTg || S.tokens < 500 || (S.gameLeft !== null && S.gameLeft <= 0));
   $('offlineSub').textContent = '+' + fmt(S.offlineMin * 20) + ' ток · копилось ' + S.offlineMin + ' мин из ' + S.offlineMax;
   $('x2Sub').textContent = (S.x2Until > Date.now() ? 'активно ещё ' + Math.ceil((S.x2Until - Date.now()) / 1000) + ' с · ' : 'на 60 сек · ') + S.adX2 + ' из 2 сегодня';
   $('shieldSub').textContent = S.shield ? 'щит заряжен' : 'не потерять цепочку';
@@ -426,11 +467,36 @@ $('spinBtn').addEventListener('click', () => {
   S.tokens += p; toast('выпало ' + p + ' токенов'); addXp(5); save(); render();
 });
 $('streakBtn').addEventListener('click', () => { S.tokens += 200; toast('бонус дня: +200'); save(); render(); });
-$('exBtn').addEventListener('click', () => {
+// Обмен минут: только через сервер и только с подписью Telegram initData.
+// id запроса (tx) идемпотентен: повтор после обрыва связи не удвоит минуты.
+let exBusy = false;
+$('exBtn').addEventListener('click', async () => {
+  if (!TG_USER || !TG || !TG.initData) return toast('обмен минут работает в Telegram: открой игру через бота');
   if (S.tokens < 500) return toast('нужно 500 токенов');
-  if (S.minsToday >= 30) return toast('дневной потолок 30 мин');
-  S.tokens -= 500; S.minsToday += 5; if (S.minsToday >= 10) markAch('m10');
-  toast('+5 премиум-минут'); save(); render();
+  if (S.gameLeft !== null && S.gameLeft <= 0) return toast('дневной лимит 30 мин исчерпан');
+  if (exBusy) return;
+  exBusy = true;
+  const tx = 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  try {
+    const res = await apiPost('/v1/bonus/game', { initData: TG.initData, tx });
+    if (res.error === 'not_configured') toast('сервер ещё не настроен');
+    else if (res.error === 'auth-expired') toast('сессия Telegram устарела: закрой и открой игру заново');
+    else if (res.error === 'bad_tx' || res.error === 'bad-auth') toast('сервер не принял вход');
+    else if (res.granted) {
+      S.tokens -= 500;
+      S.minsToday += res.minutes || GAME_MIN;
+      if (typeof res.remainingMin === 'number') S.serverMin = res.remainingMin;
+      if (typeof res.gameLeftToday === 'number') S.gameLeft = res.gameLeftToday;
+      if (S.minsToday >= 10) markAch('m10');
+      float('+' + (res.minutes || GAME_MIN) + ' мин');
+      toast('+' + (res.minutes || GAME_MIN) + ' премиум-минут');
+    } else if (res.reason === 'game-limit') { S.gameLeft = 0; toast('дневной лимит 30 мин'); }
+    else if (res.reason === 'already') toast('этот обмен уже зачтён');
+    else toast('обмен не прошёл: ' + (res.reason || 'ошибка'));
+  } catch (e) {
+    toast('нет связи с сервером, попробуй ещё раз');
+  }
+  exBusy = false; save(); render();
 });
 function markAch(id) { const a = S.ach.find(x => x.id === id); if (a && !a.got) { a.got = true; toast('достижение: ' + a.n); } }
 function completeMis(id) { const m = S.missions.find(x => x.id === id); if (m && !m.done) m.done = true; }
@@ -449,6 +515,7 @@ setInterval(() => {
   save();
 }, 1000);
 render();
+refreshFromServer();
 </script>
 </body>
 </html>
