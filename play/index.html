@@ -215,15 +215,28 @@ if (TG && TG.initData !== undefined) {
 }
 // Пользователь Telegram: id нужен серверу, чтобы начислять минуты на его учётку
 const TG_USER = (TG && TG.initDataUnsafe && TG.initDataUnsafe.user) ? TG.initDataUnsafe.user : null;
+const TG_INIT = (TG && TG.initData) ? TG.initData : '';
+// Приложение Гатика открывает страницу во встроенном WebView и передаёт ключ
+// устройства в адресе (?uid=<64 hex>). Тогда минуты идут на счёт приложения.
+const APP_UID = (() => {
+  try {
+    const u = (new URLSearchParams(location.search).get('uid') || '').toLowerCase();
+    return /^[0-9a-f]{64}$/.test(u) ? u : '';
+  } catch (e) { return ''; }
+})();
+// Один счёт на два входа: Telegram ID в мини-приложении или ключ устройства в приложении.
+const ACCOUNT_UID = (TG_INIT && TG_USER) ? ('tg:' + TG_USER.id) : (APP_UID || '');
 
 // ===== Реклама Adsgram (модуль Reward) =====
 // Пока config.js не заполнен (adsgramBlockId пуст), кнопки «Смотреть» работают
 // как демо. После регистрации площадки в Adsgram владелец вписывает blockId.
 const AD_CFG = window.GATIKA_PLAY || {};
 let adController = null;
+// Adsgram работает только внутри Telegram: в приложении Гатика ролика нет.
+const ADS_AVAILABLE = !!(TG_INIT && TG_USER);
 function initAds() {
   const id = String(AD_CFG.adsgramBlockId || '').trim();
-  if (!id) return;
+  if (!id || !ADS_AVAILABLE) return;
   const s = document.createElement('script');
   s.src = 'https://sad.adsgram.ai/js/sad.min.js';
   s.onload = () => {
@@ -234,6 +247,7 @@ function initAds() {
 function showAd() {
   return new Promise((resolve, reject) => {
     const id = String(AD_CFG.adsgramBlockId || '').trim();
+    if (!ADS_AVAILABLE) { reject(new Error('реклама доступна только в Telegram')); return; }
     if (!id) { setTimeout(() => resolve({ demo: true, done: true }), 250); return; }
     if (!adController) { reject(new Error('Реклама ещё загружается, повтори')); return; }
     adController.show().then((res) => {
@@ -294,9 +308,9 @@ async function apiPost(path, body) {
 }
 // Состояние минут с сервера: остаток в Гатике и сколько обменов осталось сегодня.
 async function refreshFromServer() {
-  if (!TG_USER || !TG || !TG.initData) return;
+  if (!ACCOUNT_UID) return;
   try {
-    const st = await apiGet('/v1/bonus/state?uid=' + encodeURIComponent('tg:' + TG_USER.id));
+    const st = await apiGet('/v1/bonus/state?uid=' + encodeURIComponent(ACCOUNT_UID));
     if (typeof st.remainingMin === 'number') S.serverMin = st.remainingMin;
     if (typeof st.gameLeftToday === 'number') { S.gameLeft = st.gameLeftToday; S.minsToday = (GAME_PER_DAY - st.gameLeftToday) * GAME_MIN; }
   } catch (e) { /* без сервера остаются прошлые значения */ }
@@ -338,9 +352,9 @@ function render() {
     n.classList.toggle('on', i <= 1 + S.up.channel + 3 || i < 3);
   });
   $('minLeft').textContent = (S.serverMin === null ? '—' : S.serverMin) + ' мин';
-  $('minSub').textContent = TG_USER ? 'в Гатике' : 'открой в Telegram';
-  const noTg = !TG_USER || !TG || !TG.initData;
-  $('exSub').textContent = noTg ? 'обмен работает в Telegram: открой игру через бота'
+  $('minSub').textContent = ACCOUNT_UID ? 'в Гатике' : 'открой в Telegram';
+  const noTg = !ACCOUNT_UID;
+  $('exSub').textContent = noTg ? 'обмен работает в Telegram или в приложении Гатика'
     : '500 ток = ' + GAME_MIN + ' мин · сегодня ' + S.minsToday + ' из ' + (GAME_PER_DAY * GAME_MIN) + ' мин' + (S.gameLeft === null ? '' : ' · осталось обменов: ' + S.gameLeft);
   $('exBtn').classList.toggle('off', noTg || S.tokens < 500 || (S.gameLeft !== null && S.gameLeft <= 0));
   $('offlineSub').textContent = '+' + fmt(S.offlineMin * 20) + ' ток · копилось ' + S.offlineMin + ' мин из ' + S.offlineMax;
@@ -471,14 +485,14 @@ $('streakBtn').addEventListener('click', () => { S.tokens += 200; toast('бон�
 // id запроса (tx) идемпотентен: повтор после обрыва связи не удвоит минуты.
 let exBusy = false;
 $('exBtn').addEventListener('click', async () => {
-  if (!TG_USER || !TG || !TG.initData) return toast('обмен минут работает в Telegram: открой игру через бота');
+  if (!ACCOUNT_UID) return toast('обмен минут работает в Telegram или в приложении Гатика');
   if (S.tokens < 500) return toast('нужно 500 токенов');
   if (S.gameLeft !== null && S.gameLeft <= 0) return toast('дневной лимит 30 мин исчерпан');
   if (exBusy) return;
   exBusy = true;
   const tx = 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
   try {
-    const res = await apiPost('/v1/bonus/game', { initData: TG.initData, tx });
+    const res = await apiPost('/v1/bonus/game', TG_INIT ? { initData: TG_INIT, tx } : { uid: ACCOUNT_UID, tx });
     if (res.error === 'not_configured') toast('сервер ещё не настроен');
     else if (res.error === 'auth-expired') toast('сессия Telegram устарела: закрой и открой игру заново');
     else if (res.error === 'bad_tx' || res.error === 'bad-auth') toast('сервер не принял вход');
