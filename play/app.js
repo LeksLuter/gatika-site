@@ -121,6 +121,7 @@ let GAME_PER_DAY = 6, GAME_MIN = 5; // 6 обменов по 5 мин = 30 ми�
 // Стоимость обмена: первый обмен новичку дешевле (быстрый первый успех), дальше 500.
 const FIRST_EXCHANGE_COST = 300; let EXCHANGE_COST = 500;
 function exCost() { return S.firstExchange ? EXCHANGE_COST : FIRST_EXCHANGE_COST; }
+function exCapNote() { return (S.gameLeft !== null && S.gameLeft <= 0) ? ' · дневной лимит исчерпан, завтра снова' : ''; }
 // Адреса API: основной сервер шлюза и резервный воркер.
 const API_HOSTS = ['https://api.gatika.ru:8443', 'https://gatika-access.goldklonleks.workers.dev'];
 async function apiGet(path) {
@@ -402,8 +403,8 @@ function render() {
   const needTgApp = !inTg && !!DEVICE_UID && !!BOT_USER; // приложение: ролики в Telegram
   $('exSub').textContent = noAcc ? 'обмен работает в Telegram или в приложении Гатика'
     : !ADS_AVAILABLE ? (needTgApp ? 'обмен за ролик — в Telegram, минуты придут на этот счёт' : 'обмен за ролик работает в Telegram')
-    : tgOnly ? exCost() + ' ток + ролик = ' + GAME_MIN + ' мин · минуты на счёт Telegram'
-    : exCost() + ' ток + ролик = ' + GAME_MIN + ' мин · сегодня ' + S.minsToday + ' из ' + (GAME_PER_DAY * GAME_MIN) + ' мин' + (S.gameLeft === null ? '' : ' · осталось обменов: ' + S.gameLeft);
+    : tgOnly ? exCost() + ' ток + ролик = ' + GAME_MIN + ' мин · минуты на счёт Telegram' + exCapNote()
+    : exCost() + ' ток + ролик = ' + GAME_MIN + ' мин · сегодня ' + S.minsToday + ' из ' + (GAME_PER_DAY * GAME_MIN) + ' мин' + (S.gameLeft === null ? '' : (S.gameLeft > 0 ? ' · осталось обменов: ' + S.gameLeft : ' · дневной лимит исчерпан, завтра снова'));
   $('exBtn').classList.toggle('off', noAcc || !ADS_AVAILABLE || S.tokens < exCost() || (S.gameLeft !== null && S.gameLeft <= 0));
   // Кнопка в Telegram со startapp = ключ устройства: привязывает минуты к приложению.
   const tgRow = $('tgRow');
