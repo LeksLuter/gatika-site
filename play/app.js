@@ -107,7 +107,7 @@ function freshState() {
   return {
     tokens: 0, combo: 1, lastCh: -1, repeats: 0, failCh: -1, failUntil: 0, shield: false,
     x2Until: 0, adX2: 2, adDay: new Date().toDateString(), dailyDay: '',
-    spinFree: 1, spinAd: 0, spins: 0,
+    spinFree: 1, spinAd: 0, spins: 0, streak: 1, streakDay: '',
     up: { speed: 0, channel: 0, offline: 0, tolerance: 0, auto: 0 },
     minsToday: 0, offlineMin: 0, level: 1, xp: 0,
     missions: defaultMissions(), taps: 0, ach: defaultAch(), adViews: 0,
@@ -328,13 +328,20 @@ function tapReward() {
   // за минуту и отбивали желание играть/смотреть рекламу. Рост — от каналов (combo
   // 2..6) и лёгкого бонуса за уровень (до ×1.5), не от «силы тапа».
   const levelBonus = Math.min(1.5, 1 + 0.02 * (S.level - 1));
-  const base = Math.round(S.combo * levelBonus);
+  const streakBonus = 1 + 0.05 * Math.min(7, Math.max(0, (S.streak || 1) - 1));
+  const base = Math.round(S.combo * levelBonus * streakBonus);
   return Date.now() < S.x2Until ? base * 2 : base;
 }
 function dailyReset() {
   const d = new Date().toDateString();
   if (d !== S.adDay) {
     S.adDay = d; S.adX2 = 2; S.spinAd = 0; S.spinFree = Math.max(S.spinFree || 0, 1); S.minsToday = 0;
+  }
+  // Серия дней: заходил вчера — +1, пропустил — сброс в 1. Даёт до +35% к тапу (7 дней).
+  if (d !== S.streakDay) {
+    const y = new Date(Date.now() - 86400000).toDateString();
+    S.streak = (S.streakDay === y) ? Math.min(30, (S.streak || 0) + 1) : 1;
+    S.streakDay = d;
   }
 }
 const UPGRADES = {
@@ -410,7 +417,7 @@ function render() {
      <button class="btn ${m.done || !ok ? 'off' : ''}" data-mis="${m.id}">${m.done ? 'Готово' : ok ? 'Забрать' : '…'}</button></div>`;
   }).join('');
   $('spinSub').textContent = S.spinFree + ' бесплатная · ' + S.spinAd + ' за ролик';
-  $('streakSub').textContent = (1 + Math.floor(S.level / 2)) + ' день';
+  $('streakSub').textContent = S.streak + ' дн · +' + (5 * Math.min(7, Math.max(0, (S.streak || 1) - 1))) + '% к тапу';
   // достижения
   $('achList').innerHTML = S.ach.map((a) =>
     `<div class="ach ${a.got ? '' : 'locked'}"><div class="dot">${a.ic}</div>
