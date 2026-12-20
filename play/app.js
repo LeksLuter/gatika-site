@@ -107,7 +107,7 @@ function freshState() {
   return {
     tokens: 0, combo: 1, lastCh: -1, repeats: 0, failCh: -1, failUntil: 0, shield: false,
     x2Until: 0, adX2: 2, adDay: new Date().toDateString(), dailyDay: '',
-    spinFree: 1, spinAd: 0, spins: 0, streak: 1, streakDay: '',
+    spinFree: 1, spinAd: 0, spins: 0, streak: 1, streakDay: '', dayTaps: 0, dayAdViews: 0, daySpins: 0, missionsDay: '',
     up: { speed: 0, channel: 0, offline: 0, tolerance: 0, auto: 0 },
     minsToday: 0, offlineMin: 0, level: 1, xp: 0,
     missions: defaultMissions(), taps: 0, ach: defaultAch(), adViews: 0,
@@ -269,11 +269,11 @@ function mergeProfile(d) {
     if (d.up && typeof d.up === 'object') {
       for (const k of Object.keys(S.up)) if (typeof d.up[k] === 'number') S.up[k] = d.up[k];
     }
-    if (Array.isArray(d.missions)) {
-      for (const m of S.missions) {
-        const old = d.missions.find((x) => x && x.id === m.id);
-        if (old && old.done) m.done = true;
-      }
+    if (Array.isArray(d.missions) && d.missions.length >= 3) {
+      // Восстанавливаем ровно дневной набор (ротация меняет состав), а не только done.
+      S.missions = d.missions
+        .filter((m) => m && m.id)
+        .map((m) => ({ id: m.id, t: m.t || '', done: !!m.done, r: m.r || 0 }));
     }
     if (Array.isArray(d.ach)) {
       for (const a of S.ach) {
@@ -342,6 +342,14 @@ function dailyReset() {
     const y = new Date(Date.now() - 86400000).toDateString();
     S.streak = (S.streakDay === y) ? Math.min(30, (S.streak || 0) + 1) : 1;
     S.streakDay = d;
+  }
+  // Ротация ежедневных миссий: новый набор из 3 (из пула 4), счётчики дня обнуляются.
+  if (d !== S.missionsDay) {
+    S.missionsDay = d;
+    S.dayTaps = 0; S.dayAdViews = 0; S.daySpins = 0;
+    const pool = defaultMissions().slice();
+    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = pool[i]; pool[i] = pool[j]; pool[j] = t; }
+    S.missions = pool.slice(0, 3).map((m) => ({ id: m.id, t: m.t, done: false, r: m.r }));
   }
 }
 const UPGRADES = {
@@ -418,6 +426,12 @@ function render() {
   }).join('');
   $('spinSub').textContent = S.spinFree + ' бесплатная · ' + S.spinAd + ' за ролик';
   $('streakSub').textContent = S.streak + ' дн · +' + (5 * Math.min(7, Math.max(0, (S.streak || 1) - 1))) + '% к тапу';
+  // Акцент на защите цепочки, когда она высокая: щит/переброс подсвечиваем.
+  document.querySelectorAll('[data-boost]').forEach((b) => {
+    const k = b.dataset.boost;
+    const hot = (k === 'shield' && S.combo >= 4) || (k === 'reroll' && S.failCh >= 0 && S.combo >= 3);
+    b.classList.toggle('hot', hot);
+  });
   // достижения
   $('achList').innerHTML = S.ach.map((a) =>
     `<div class="ach ${a.got ? '' : 'locked'}"><div class="dot">${a.ic}</div>
@@ -459,14 +473,14 @@ function tapChannel(i, auto) {
     const gain = tapReward();
     const kept = S.shield ? S.combo : Math.max(1, Math.floor(S.combo / 2));
     S.failCh = -1; S.failUntil = 0; S.shield = false; S.combo = kept;
-    S.repeats = 0; S.taps++; S.tokens += gain;
+    S.repeats = 0; S.taps++; S.dayTaps = (S.dayTaps || 0) + 1; S.tokens += gain;
     float('+' + fmt(gain) + ' ✓');
     markAch('first');
     addXp(2);
     if (!auto) { save(); render(); }
     return;
   }
-  S.taps++;
+  S.taps++; S.dayTaps = (S.dayTaps || 0) + 1;
   const same = i === S.lastCh;
   S.lastCh = i;
   if (same) {
@@ -524,7 +538,7 @@ document.querySelectorAll('[data-boost]').forEach((b) => b.addEventListener('cli
   if (kind === 'shield') S.shield = true;
   if (kind === 'reroll' && S.failCh >= 0) S.failCh = (S.failCh + 1) % chCount();
   if (kind === 'auto') S.autoLeftSec = (S.autoLeftSec || 0) + 30;
-  S.adViews++; if (S.adViews >= 5) markAch('ads5');
+  S.adViews++; S.dayAdViews = (S.dayAdViews || 0) + 1; if (S.adViews >= 5) markAch('ads5');
   toast('ролик просмотрен');
   save(); render();
 }));
@@ -554,7 +568,7 @@ $('spinBtn').addEventListener('click', () => {
   if (S.spinFree > 0) S.spinFree--; else if (S.spinAd > 0) S.spinAd--; else return toast('прокрутки кончились');
   const prizes = [100, 250, 500, 50, 150, 1000];
   const p = prizes[Math.floor(Math.random() * prizes.length)];
-  S.tokens += p; S.spins = (S.spins || 0) + 1;
+  S.tokens += p; S.spins = (S.spins || 0) + 1; S.daySpins = (S.daySpins || 0) + 1;
   toast('выпало ' + p + ' токенов'); addXp(5); save(); render();
 });
 $('dailyBtn').addEventListener('click', () => {
@@ -622,8 +636,8 @@ $('exBtn').addEventListener('click', async () => {
 });
 function markAch(id) { const a = S.ach.find((x) => x.id === id); if (a && !a.got) { a.got = true; toast('достижение: ' + a.n); } }
 function missionOk(id) {
-  return id === 'combo10' ? S.combo >= 10 : id === 'taps50' ? S.taps >= 50 :
-    id === 'ad1' ? S.adViews >= 1 : id === 'spin' ? (S.spins || 0) >= 1 : false;
+  return id === 'combo10' ? S.combo >= 10 : id === 'taps50' ? (S.dayTaps || 0) >= 50 :
+    id === 'ad1' ? (S.dayAdViews || 0) >= 1 : id === 'spin' ? (S.daySpins || 0) >= 1 : false;
 }
 // Сброс игры (dev/приложение): баланс, цепочка, улучшения и задания заново.
 // Обменянные сегодня минуты сохраняются, чтобы сброс не возвращал дневной лимит.
