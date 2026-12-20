@@ -117,7 +117,7 @@ function freshState() {
   };
 }
 const S = freshState();
-let GAME_PER_DAY = 6, GAME_MIN = 5; // 6 обменов по 5 мин = 30 мин в день (переопределяет /v1/config)
+let GAME_PER_DAY = 0, GAME_MIN = 5; // 0 — без дневного лимита обменов (переопределяет /v1/config)
 // Стоимость обмена: первый обмен новичку дешевле (быстрый первый успех), дальше 500.
 const FIRST_EXCHANGE_COST = 300; let EXCHANGE_COST = 500;
 function exCost() { return S.firstExchange ? EXCHANGE_COST : FIRST_EXCHANGE_COST; }
@@ -156,7 +156,7 @@ async function loadConfig() {
     if (c && typeof c === 'object') {
       if (c.exchangeCost > 0) EXCHANGE_COST = c.exchangeCost | 0;
       if (c.exchangeMin > 0) GAME_MIN = c.exchangeMin | 0;
-      if (c.gamePerDay > 0) GAME_PER_DAY = c.gamePerDay | 0;
+      if (typeof c.gamePerDay === 'number') GAME_PER_DAY = c.gamePerDay | 0;
       render();
     }
   } catch (e) {}
@@ -167,7 +167,8 @@ async function refreshFromServer() {
   try {
     const st = await apiGet('/v1/bonus/state?uid=' + encodeURIComponent(ACCOUNT_UID));
     if (typeof st.remainingMin === 'number') S.serverMin = st.remainingMin;
-    if (typeof st.gameLeftToday === 'number') { S.gameLeft = st.gameLeftToday; S.minsToday = (GAME_PER_DAY - st.gameLeftToday) * GAME_MIN; }
+    if (typeof st.gameLeftToday === 'number') { S.gameLeft = st.gameLeftToday; if (GAME_PER_DAY > 0) S.minsToday = (GAME_PER_DAY - st.gameLeftToday) * GAME_MIN; }
+    else { S.gameLeft = null; }
   } catch (e) { /* без сервера остаются прошлые значения */ }
   render();
 }
@@ -404,7 +405,8 @@ function render() {
   $('exSub').textContent = noAcc ? 'обмен работает в Telegram или в приложении Гатика'
     : !ADS_AVAILABLE ? (needTgApp ? 'обмен за ролик — в Telegram, минуты придут на этот счёт' : 'обмен за ролик работает в Telegram')
     : tgOnly ? exCost() + ' ток + ролик = ' + GAME_MIN + ' мин · минуты на счёт Telegram' + exCapNote()
-    : exCost() + ' ток + ролик = ' + GAME_MIN + ' мин · сегодня ' + S.minsToday + ' из ' + (GAME_PER_DAY * GAME_MIN) + ' мин' + (S.gameLeft === null ? '' : (S.gameLeft > 0 ? ' · осталось обменов: ' + S.gameLeft : ' · дневной лимит исчерпан, завтра снова'));
+    : GAME_PER_DAY > 0 ? exCost() + ' ток + ролик = ' + GAME_MIN + ' мин · сегодня ' + S.minsToday + ' из ' + (GAME_PER_DAY * GAME_MIN) + ' мин' + (S.gameLeft === null ? '' : (S.gameLeft > 0 ? ' · осталось обменов: ' + S.gameLeft : ' · дневной лимит исчерпан, завтра снова'))
+    : exCost() + ' ток + ролик = ' + GAME_MIN + ' мин · сегодня ' + S.minsToday + ' мин';
   $('exBtn').classList.toggle('off', noAcc || !ADS_AVAILABLE || S.tokens < exCost() || (S.gameLeft !== null && S.gameLeft <= 0));
   // Кнопка в Telegram со startapp = ключ устройства: привязывает минуты к приложению.
   const tgRow = $('tgRow');
