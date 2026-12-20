@@ -621,6 +621,13 @@ $('exBtn').addEventListener('click', async () => {
         if (typeof res.remainingMin === 'number') S.serverMin = res.remainingMin;
         if (typeof res.gameLeftToday === 'number') S.gameLeft = res.gameLeftToday;
         if (S.minsToday >= 10) markAch('m10');
+        // В приложении Гатика сразу зачисляем минуты в его окно: синхронизация
+        // приложения с сервером с мобильной сети может не пройти.
+        try {
+          if (window.GatikaHost && typeof GatikaHost.gameMinutes === 'function') {
+            GatikaHost.gameMinutes(String(m));
+          }
+        } catch (e) {}
       } else {
         if (res.error === 'not_configured') stopMsg = 'сервер ещё не настроен';
         else if (res.error === 'auth-expired') stopMsg = 'сессия Telegram устарела: закрой и открой игру заново';
