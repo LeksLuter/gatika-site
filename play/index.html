@@ -96,6 +96,7 @@
   .lvl{display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--dim);margin-bottom:8px}
   .lvl .b{flex:1;height:6px;background:#0A1712;border:1px solid var(--line);border-radius:99px;overflow:hidden}
   .lvl .b i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+  .reset{color:var(--danger);cursor:pointer;margin-left:8px}
 </style>
 </head>
 <body>
@@ -132,7 +133,7 @@
       <div class="combo"><b id="combo">×1</b><span>ЦЕПОЧКА</span><em id="hint">тапай разные каналы</em></div>
       <div id="floats"></div>
     </div>
-    <div class="cap"><span>до события</span><span id="tick">00:10</span></div>
+    <div class="cap"><span id="tickLabel">до события</span><span id="tick">00:10</span></div>
     <div class="bar"><i id="tickBar" style="width:100%"></i></div>
 
     <div class="card">
@@ -141,7 +142,7 @@
         <button class="btn" id="offlineBtn">Забрать</button>
       </div>
       <div class="row">
-        <div><div class="t">×2 токенов<span class="tag">ролик</span></div><div class="s" id="x2Sub">на 60 сек · 2 из 2 сегодня</div></div>
+        <div><div class="t">×2 токенов<span class="tag">ролик</span></div><div class="s" id="x2Sub">на 10 мин · 2 из 2 сегодня</div></div>
         <button class="btn ad" data-boost="x2">Смотреть</button>
       </div>
       <div class="row">
@@ -152,24 +153,29 @@
         <div><div class="t">Переброс сбоя<span class="tag">ролик</span></div><div class="s">смена проблемного канала</div></div>
         <button class="btn ad" data-boost="reroll">Смотреть</button>
       </div>
+      <div class="row">
+        <div><div class="t">Продлить авто<span class="tag">ролик</span></div><div class="s" id="autoSub">нужен авто-кликер</div></div>
+        <button class="btn ad" data-boost="auto" id="autoAdBtn">Смотреть</button>
+      </div>
     </div>
   </div>
 
   <!-- ==== УЛУЧШЕНИЯ ==== -->
   <div class="view" id="v-shop">
     <div class="card">
-      <div class="row"><div><div class="t">Ускоритель потока</div><div class="s" id="u1Sub">+15% токенов · ур. 0</div></div>
+      <div class="row"><div><div class="t">Ускоритель потока</div><div class="s" id="u1Sub">+1 с к гашению сбоя · ур. 0</div></div>
         <button class="btn gold" data-up="speed" id="u1Btn">120</button></div>
-      <div class="row"><div><div class="t">Седьмой канал</div><div class="s">больше комбинаций без повторов</div></div>
-        <button class="btn gold" data-up="channel" id="u2Btn">800</button></div>
-      <div class="row"><div><div class="t">Офлайн-часы</div><div class="s" id="u3Sub">копилка 2 ч → 4 ч</div></div>
+      <div class="row"><div><div class="t">Открыть канал</div><div class="s" id="u2Sub">новый канал для чередования · ур. 0</div></div>
+        <button class="btn gold" data-up="channel" id="u2Btn">200</button></div>
+      <div class="row"><div><div class="t">Офлайн-часы</div><div class="s" id="u3Sub">копилка 2 ч</div></div>
         <button class="btn gold" data-up="offline" id="u3Btn">400</button></div>
-      <div class="row"><div><div class="t">Терпение фильтра</div><div class="s" id="u4Sub">штраф за повтор мягче</div></div>
+      <div class="row"><div><div class="t">Терпение фильтра</div><div class="s" id="u4Sub">штраф за повтор 40%</div></div>
         <button class="btn gold" data-up="tolerance" id="u4Btn">300</button></div>
-      <div class="row"><div><div class="t">Авто-кликер</div><div class="s" id="u5Sub">1 тап/сек сам · ур. 0</div></div>
-        <button class="btn gold" data-up="auto" id="u5Btn">1000</button></div>
+      <div class="row"><div><div class="t">Авто-кликер</div><div class="s" id="u5Sub">10 + 8·ур. с · ур. 0</div></div>
+        <button class="btn gold" data-up="auto" id="u5Btn">600</button></div>
     </div>
-    <div class="legend">Улучшения тратят токены и умножают добычу. Авто-кликер работает и в фоне, пока игра открыта.</div>
+    <div class="legend">Улучшения тратят токены. Начинай с двух каналов: «Открыть канал» добавляет третий, четвёртый и т. д.
+      Авто-кликер работает только на открытой игре, пока есть запас секунд.</div>
   </div>
 
   <!-- ==== ЗАДАНИЯ ==== -->
@@ -179,7 +185,7 @@
       <div class="row"><div><div class="t">Ежедневная прокрутка</div><div class="s" id="spinSub">1 бесплатная · 0 за ролик</div></div>
         <button class="btn" id="spinBtn">Крутить</button></div>
       <div class="row"><div><div class="t">Серия дней</div><div class="s" id="streakSub">1 день</div></div>
-        <button class="btn gold" id="streakBtn">Бонус дня</button></div>
+        <button class="btn gold" id="dailyBtn">Бонус дня</button></div>
     </div>
   </div>
 
@@ -196,7 +202,9 @@
   </div>
 
   <div class="legend">Повтор по одному каналу режет награду («фильтр учится») и может вызвать <b>сбой</b>.
-    Чередование каналов растит цепочку. Минуты обмениваются через сервер и начисляются на твой Telegram ID в Гатике.</div>
+    Чередование каналов растит цепочку. Минуты обмениваются через сервер и начисляются в Гатику:
+    в Telegram — на твой ID, в приложении — на счёт устройства.
+    <span id="resetLink" class="reset" style="display:none">сброс игры</span></div>
 
   <div class="toast" id="toast"></div>
 </div>
@@ -216,8 +224,8 @@ if (TG && TG.initData !== undefined) {
 // Пользователь Telegram: id нужен серверу, чтобы начислять минуты на его учётку
 const TG_USER = (TG && TG.initDataUnsafe && TG.initDataUnsafe.user) ? TG.initDataUnsafe.user : null;
 const TG_INIT = (TG && TG.initData) ? TG.initData : '';
-// Приложение Гатика открывает страницу во встроенном WebView и передаёт ключ
-// устройства в адресе (?uid=<64 hex>). Тогда минуты идут на счёт приложения.
+// Приложение Гатика открывает страницу в браузере и передаёт ключ устройства
+// в адресе (?uid=<64 hex>). Тогда минуты идут на счёт приложения.
 const APP_UID = (() => {
   try {
     const u = (new URLSearchParams(location.search).get('uid') || '').toLowerCase();
@@ -260,25 +268,37 @@ function showAd() {
 initAds();
 
 const SAVE_KEY = 'gatika-potok-web-v1';
-const S = {
-  tokens: 0, combo: 1, lastCh: -1, repeats: 0, failCh: -1, shield: false,
-  x2Until: 0, adX2: 2, adDay: new Date().toDateString(), spinFree: 1, spinAd: 0,
-  up: { speed: 0, channel: 0, offline: 0, tolerance: 0, auto: 0 },
-  minsToday: 0, offlineMin: 0, offlineMax: 120, level: 1, xp: 0,
-  missions: [{ id: 'combo10', t: 'Собери ×10', done: false, r: 100 },
-             { id: 'taps50', t: '50 тапов', done: false, r: 80 },
-             { id: 'ad1', t: 'Посмотри 1 ролик', done: false, r: 150 }],
-  taps: 0, ach: [
-    { id: 'first', n: 'Первый тап', d: 'начало потока', got: true, ic: '⚡' },
-    { id: 'c10', n: 'Цепочка ×10', d: 'десять разных каналов', got: false, ic: '🔗' },
+function defaultMissions() {
+  return [
+    { id: 'combo10', t: 'Собери цепочку ×10', done: false, r: 100 },
+    { id: 'taps50', t: '50 тапов по каналам', done: false, r: 80 },
+    { id: 'ad1', t: 'Посмотри ролик за бонус', done: false, r: 150 },
+    { id: 'spin', t: 'Прокрути колесо удачи', done: false, r: 60 },
+  ];
+}
+function defaultAch() {
+  return [
+    { id: 'first', n: 'Первый тап', d: 'начало потока', got: false, ic: '⚡' },
+    { id: 'c10', n: 'Цепочка ×10', d: 'десять чередований', got: false, ic: '🔗' },
     { id: 'm10', n: '10 минут', d: 'обменял токены на минуты', got: false, ic: '⏱' },
-    { id: 'rich', n: 'Ускоритель III', d: 'улучшение скорости до ур. 3', got: false, ic: '🚀' },
-    { id: 'ads5', n: 'Пять роликов', d: 'реклама за день', got: false, ic: '📺' },
-  ],
-  adViews: 0,
-  // Серверные значения (приходят из /v1/bonus/state и /v1/bonus/game)
-  gameLeft: null, serverMin: null,
-};
+    { id: 'rich', n: 'Ускоритель III', d: 'скорость до уровня 3', got: false, ic: '🚀' },
+    { id: 'ads5', n: 'Пять роликов', d: 'реклама за сессию', got: false, ic: '📺' },
+  ];
+}
+function freshState() {
+  return {
+    tokens: 0, combo: 1, lastCh: -1, repeats: 0, failCh: -1, failUntil: 0, shield: false,
+    x2Until: 0, adX2: 2, adDay: new Date().toDateString(), dailyDay: '',
+    spinFree: 1, spinAd: 0, spins: 0,
+    up: { speed: 0, channel: 0, offline: 0, tolerance: 0, auto: 0 },
+    minsToday: 0, offlineMin: 0, level: 1, xp: 0,
+    missions: defaultMissions(), taps: 0, ach: defaultAch(), adViews: 0,
+    autoLeftSec: 0, lastSeen: 0,
+    // Серверные значения (приходят из /v1/bonus/state и /v1/bonus/game)
+    gameLeft: null, serverMin: null,
+  };
+}
+const S = freshState();
 const GAME_PER_DAY = 6, GAME_MIN = 5; // 6 обменов по 5 мин = 30 мин в день
 // Адреса API: основной сервер шлюза и резервный воркер.
 const API_HOSTS = ['https://api.gatika.ru:8443', 'https://gatika-access.goldklonleks.workers.dev'];
@@ -317,15 +337,44 @@ async function refreshFromServer() {
   render();
 }
 // Сохранение прогресса в localStorage: Telegram может перезагрузить страницу
-function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
+function save() {
+  S.lastSeen = Date.now();
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {}
+}
 function load() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return;
-    const d = JSON.parse(raw);
-    for (const k of Object.keys(S)) if (k in d && d[k] !== null && typeof d[k] === typeof S[k]) S[k] = d[k];
-    if (!S.up || typeof S.up !== 'object') S.up = { speed: 0, channel: 0, offline: 0, tolerance: 0, auto: 0 };
+    if (raw) {
+      const d = JSON.parse(raw);
+      for (const k of Object.keys(S)) {
+        if (!(k in d) || d[k] === null) continue;
+        if (k === 'up' || k === 'missions' || k === 'ach') continue;
+        if (typeof d[k] === typeof S[k]) S[k] = d[k];
+      }
+      if (d.up && typeof d.up === 'object') {
+        for (const k of Object.keys(S.up)) if (typeof d.up[k] === 'number') S.up[k] = d.up[k];
+      }
+      if (Array.isArray(d.missions)) {
+        for (const m of S.missions) {
+          const old = d.missions.find((x) => x && x.id === m.id);
+          if (old && old.done) m.done = true;
+        }
+      }
+      if (Array.isArray(d.ach)) {
+        for (const a of S.ach) {
+          const old = d.ach.find((x) => x && x.id === a.id);
+          if (old && old.got) a.got = true;
+        }
+      }
+    }
   } catch (e) {}
+  // Офлайн-доход: копилка растёт, пока игра закрыта (по lastSeen), с потолком.
+  const now = Date.now();
+  if (S.lastSeen > 0) {
+    const mins = Math.max(0, Math.floor((now - S.lastSeen) / 60000));
+    S.offlineMin = Math.min(offlineMaxMin(), Math.floor(S.offlineMin || 0) + mins);
+  }
+  S.lastSeen = now;
 }
 load();
 
@@ -335,9 +384,36 @@ const fmt = (n) => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e4 ? (n / 1e3).
 let toastT = 0;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1600); }
 function xpNeed() { return 100 + (S.level - 1) * 120; }
-function addXp(n) { S.xp += n; while (S.xp >= xpNeed()) { S.xp -= xpNeed(); S.level++; toast('Уровень ' + S.level + ': ' + NAMES[Math.min(NAMES.length - 1, S.level - 1)]); } render(); }
-function multiplier() { return S.combo * (1 + S.up.speed * 0.15); }
-function dailyReset() { const d = new Date().toDateString(); if (d !== S.adDay) { S.adDay = d; S.adX2 = 2; S.spinAd = 0; S.spinFree = 1; S.minsToday = 0; } }
+function addXp(n) {
+  S.xp += n;
+  while (S.xp >= xpNeed() && S.level < 99) {
+    S.xp -= xpNeed(); S.level++;
+    toast('Уровень ' + S.level + ': ' + NAMES[Math.min(NAMES.length - 1, S.level - 1)]);
+  }
+  render();
+}
+// Число открытых каналов: сначала два, остальные покупаются «Открыть канал».
+function chCount() { return Math.min(6, 2 + S.up.channel); }
+function offlineMaxMin() { return 120 + S.up.offline * 120; }
+function failWindowMs() { return 5000 + S.up.speed * 1000; }
+function autoDurationSec() { return 10 + S.up.auto * 8; }
+// Награда за тап равна цепочке; ролик ×2 удваивает её на 10 минут.
+function tapReward() { const base = S.combo; return Date.now() < S.x2Until ? base * 2 : base; }
+function dailyReset() {
+  const d = new Date().toDateString();
+  if (d !== S.adDay) {
+    S.adDay = d; S.adX2 = 2; S.spinAd = 0; S.spinFree = Math.max(S.spinFree || 0, 1); S.minsToday = 0;
+  }
+}
+const UPGRADES = {
+  speed: { max: 20, cost: (l) => 120 * Math.pow(2, l) },
+  channel: { max: 4, cost: (l) => 200 * (1 + l) },
+  offline: { max: 99, cost: () => 400 },
+  tolerance: { max: 1, cost: () => 300 },
+  auto: { max: 5, cost: (l) => 600 * Math.pow(2, l) },
+};
+function upgradeCost(k) { return UPGRADES[k].cost(S.up[k] || 0); }
+function canBuy(k) { return S.tokens >= upgradeCost(k) && (S.up[k] || 0) < UPGRADES[k].max; }
 function nodes() { return [...document.querySelectorAll('.node')]; }
 function render() {
   dailyReset();
@@ -347,9 +423,10 @@ function render() {
     S.repeats > 0 ? 'фильтр привык: смени канал' : 'тапай разные каналы';
   $('ring2').style.boxShadow = '0 0 ' + Math.min(40, S.combo * 3) + 'px rgba(53,224,125,' + Math.min(.5, S.combo * .03) + ')';
   nodes().forEach((n, i) => {
+    n.style.display = i < chCount() ? '' : 'none';
     n.classList.toggle('hot', i === S.failCh);
     n.classList.toggle('done', i === S.lastCh && S.failCh < 0);
-    n.classList.toggle('on', i <= 1 + S.up.channel + 3 || i < 3);
+    n.classList.toggle('on', i <= 1);
   });
   $('minLeft').textContent = (S.serverMin === null ? '—' : S.serverMin) + ' мин';
   $('minSub').textContent = ACCOUNT_UID ? 'в Гатике' : 'открой в Telegram';
@@ -357,34 +434,54 @@ function render() {
   $('exSub').textContent = noTg ? 'обмен работает в Telegram или в приложении Гатика'
     : '500 ток = ' + GAME_MIN + ' мин · сегодня ' + S.minsToday + ' из ' + (GAME_PER_DAY * GAME_MIN) + ' мин' + (S.gameLeft === null ? '' : ' · осталось обменов: ' + S.gameLeft);
   $('exBtn').classList.toggle('off', noTg || S.tokens < 500 || (S.gameLeft !== null && S.gameLeft <= 0));
-  $('offlineSub').textContent = '+' + fmt(S.offlineMin * 20) + ' ток · копилось ' + S.offlineMin + ' мин из ' + S.offlineMax;
-  $('x2Sub').textContent = (S.x2Until > Date.now() ? 'активно ещё ' + Math.ceil((S.x2Until - Date.now()) / 1000) + ' с · ' : 'на 60 сек · ') + S.adX2 + ' из 2 сегодня';
+  const offMin = Math.floor(S.offlineMin || 0);
+  $('offlineSub').textContent = '+' + fmt(offMin * 20) + ' ток · копилось ' + offMin + ' мин из ' + offlineMaxMin();
+  $('x2Sub').textContent = (S.x2Until > Date.now() ? 'активно ещё ' + Math.ceil((S.x2Until - Date.now()) / 1000) + ' с · ' : 'на 10 мин · ') + S.adX2 + ' из 2 сегодня';
   $('shieldSub').textContent = S.shield ? 'щит заряжен' : 'не потерять цепочку';
+  $('autoSub').textContent = S.up.auto > 0 ? 'осталось ' + Math.max(0, S.autoLeftSec || 0) + ' с · +30 с за ролик' : 'нужен авто-кликер';
+  $('autoAdBtn').classList.toggle('off', S.up.auto <= 0);
   $('lvName').textContent = NAMES[Math.min(NAMES.length - 1, S.level - 1)];
   $('lvTxt').textContent = 'ур. ' + S.level;
   $('lvBar').style.width = Math.min(100, S.xp / xpNeed() * 100) + '%';
   // магазин
-  const costs = { speed: 120 * Math.pow(2, S.up.speed), channel: 800, offline: 400, tolerance: 300, auto: 1000 };
-  for (const k of ['speed', 'channel', 'offline', 'tolerance', 'auto']) {
-    const btn = $(({speed:'u1Btn',channel:'u2Btn',offline:'u3Btn',tolerance:'u4Btn',auto:'u5Btn'})[k]);
-    btn.textContent = costs[k]; btn.classList.toggle('off', S.tokens < costs[k] ||
-      (k === 'channel' && S.up.channel > 0) || (k === 'auto' && S.up.auto > 0));
+  const map = { speed: 'u1Btn', channel: 'u2Btn', offline: 'u3Btn', tolerance: 'u4Btn', auto: 'u5Btn' };
+  for (const k of Object.keys(map)) {
+    const btn = $(map[k]);
+    btn.textContent = upgradeCost(k);
+    btn.classList.toggle('off', !canBuy(k));
   }
-  $('u1Sub').textContent = '+15% токенов · ур. ' + S.up.speed;
+  $('u1Sub').textContent = '+1 с к гашению сбоя · ур. ' + S.up.speed;
+  $('u2Sub').textContent = 'новый канал · открыто ' + chCount() + ' из 6';
   $('u3Sub').textContent = 'копилка ' + (2 + S.up.offline * 2) + ' ч';
-  $('u4Sub').textContent = 'штраф за повтор ' + (S.up.tolerance ? 'мягче' : 'обычный');
-  $('u5Sub').textContent = S.up.auto ? S.up.auto + ' тап/сек сам' : '1 тап/сек сам · ур. 0';
+  $('u4Sub').textContent = 'штраф за повтор ' + (S.up.tolerance ? '60%' : '40%');
+  $('u5Sub').textContent = S.up.auto ? 'ур. ' + S.up.auto + ' · запас ' + autoDurationSec() + ' с' : '10 + 8·ур. с · купи за 600';
   // задания
-  $('missions').innerHTML = S.missions.map(m =>
-    `<div class="row"><div><div class="t">${m.t}</div><div class="s">награда ${m.r} ток</div></div>
-     <button class="btn ${m.done ? 'off' : ''}" data-mis="${m.id}">${m.done ? 'Готово' : 'Забрать'}</button></div>`).join('');
+  $('missions').innerHTML = S.missions.map((m) => {
+    const ok = missionOk(m.id);
+    return `<div class="row"><div><div class="t">${m.t}</div><div class="s">награда ${m.r} ток</div></div>
+     <button class="btn ${m.done || !ok ? 'off' : ''}" data-mis="${m.id}">${m.done ? 'Готово' : ok ? 'Забрать' : '…'}</button></div>`;
+  }).join('');
   $('spinSub').textContent = S.spinFree + ' бесплатная · ' + S.spinAd + ' за ролик';
   $('streakSub').textContent = (1 + Math.floor(S.level / 2)) + ' день';
   // достижения
-  $('achList').innerHTML = S.ach.map(a =>
+  $('achList').innerHTML = S.ach.map((a) =>
     `<div class="ach ${a.got ? '' : 'locked'}"><div class="dot">${a.ic}</div>
      <div><div class="nm">${a.n}</div><div class="ds">${a.d}</div></div>
      <div style="margin-left:auto;font-size:10px;color:var(--dim)">${a.got ? '✓' : '…'}</div></div>`).join('');
+  updateBar();
+}
+function updateBar(now) {
+  const t = now || Date.now();
+  const failActive = S.failCh >= 0;
+  const total = failActive ? Math.max(1, Math.ceil(failWindowMs() / 1000)) : 10;
+  const left = failActive ? Math.max(0, Math.ceil((S.failUntil - t) / 1000)) : Math.max(0, tickLeft);
+  $('tickLabel').textContent = failActive ? 'сбой: гаси красный' : 'до события';
+  $('tickLabel').style.color = failActive ? 'var(--danger)' : '';
+  $('tick').textContent = String(left).padStart(2, '0') + ' / ' + String(total).padStart(2, '0') + ' с';
+  $('tick').style.color = failActive ? 'var(--danger)' : '';
+  const bar = $('tickBar');
+  bar.style.width = (Math.max(0, Math.min(1, left / total)) * 100) + '%';
+  bar.style.background = failActive ? 'var(--danger)' : '';
 }
 function float(txt, color) {
   const f = document.createElement('div'); f.className = 'float'; f.textContent = txt;
@@ -392,53 +489,67 @@ function float(txt, color) {
   f.style.left = (35 + Math.random() * 30) + '%'; f.style.top = (30 + Math.random() * 20) + '%';
   $('floats').appendChild(f); setTimeout(() => f.remove(), 1000);
 }
-function tapChannel(i) {
+// Сбой: на канале, отличном от текущего; гасится тапом по красному каналу.
+function spawnFail(now) {
+  const n = chCount();
+  if (S.failCh >= 0 || n < 2) return;
+  S.failCh = ((S.lastCh + 1 + (S.taps % (n - 1))) % n + n) % n;
+  S.failUntil = now + failWindowMs();
+  toast('сбой в канале ' + (S.failCh + 1));
+}
+function tapChannel(i, auto) {
+  if (i < 0 || i >= chCount()) return;
   if (S.failCh >= 0) {
-    if (i === S.failCh) {
-      S.failCh = -1;
-      if (!S.shield) { S.combo = Math.max(1, Math.floor(S.combo / 2)); toast('сбой погашен, цепочка ×' + S.combo); }
-      else { S.shield = false; toast('щит сработал: цепочка ×' + S.combo + ' цела'); }
-      float('+' + fmt(30 * multiplier()) + ' ✓');
-      S.tokens += 30 * multiplier();
-    } else { toast('сначала погаси красный канал'); }
-    render(); return;
+    if (i !== S.failCh) { if (!auto) toast('сначала погаси красный канал'); return; }
+    const gain = tapReward();
+    const kept = S.shield ? S.combo : Math.max(1, Math.floor(S.combo / 2));
+    S.failCh = -1; S.failUntil = 0; S.shield = false; S.combo = kept;
+    S.repeats = 0; S.taps++; S.tokens += gain;
+    float('+' + fmt(gain) + ' ✓');
+    markAch('first');
+    addXp(2);
+    if (!auto) { save(); render(); }
+    return;
   }
   S.taps++;
-  if (i === S.lastCh) {
+  const same = i === S.lastCh;
+  S.lastCh = i;
+  if (same) {
     S.repeats++;
     const penalty = S.up.tolerance ? 0.6 : 0.4;
-    S.combo = Math.max(1, Math.round(S.combo * penalty));
-    if (S.repeats >= 3 && Math.random() < .5) {
-      S.failCh = (i + 1 + Math.floor(Math.random() * 5)) % 6;
-      float('СБОЙ', 'var(--danger)');
-      S.repeats = 0; render(); return;
+    S.combo = Math.max(1, Math.floor(S.combo * penalty));
+    if (S.repeats >= 3) {
+      S.repeats = 0;
+      spawnFail(Date.now());
+      if (!auto) { save(); render(); }
+      return;
     }
-    toast('повтор: фильтр привык (−)');
+    if (!auto) toast('повтор: фильтр привык (−)');
   } else {
     S.repeats = 0;
-    S.combo = Math.min(99, S.combo + 1);
+    S.combo = Math.min(chCount(), S.combo + 1);
   }
-  S.lastCh = i;
-  let gain = Math.round(10 * multiplier() * (S.x2Until > Date.now() ? 2 : 1));
+  const gain = tapReward();
   S.tokens += gain;
   float('+' + fmt(gain));
   if (S.combo >= 10) markAch('c10');
-  if (S.taps >= 50) completeMis('taps50');
-  if (S.combo >= 10) completeMis('combo10');
-  addXp(2); render();
+  markAch('first');
+  addXp(2);
+  if (!auto) { save(); render(); }
 }
 nodes().forEach((n, i) => n.addEventListener('click', () => tapChannel(i)));
-document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
-  document.querySelectorAll('.tab').forEach(x => x.classList.remove('on'));
-  document.querySelectorAll('.view').forEach(x => x.classList.remove('on'));
+document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => {
+  document.querySelectorAll('.tab').forEach((x) => x.classList.remove('on'));
+  document.querySelectorAll('.view').forEach((x) => x.classList.remove('on'));
   t.classList.add('on'); $('v-' + t.dataset.v).classList.add('on');
 }));
 
 // Бусты за ролик: показ через Adsgram, награда только после досмотра
-document.querySelectorAll('[data-boost]').forEach(b => b.addEventListener('click', async () => {
+document.querySelectorAll('[data-boost]').forEach((b) => b.addEventListener('click', async () => {
   const kind = b.dataset.boost;
   // Общий лимит 2 ролика в день на все бусты: проверяем до показа
   if (S.adX2 <= 0) return toast('лимит роликов на сегодня');
+  if (kind === 'auto' && S.up.auto <= 0) return toast('сначала купи авто-кликер');
   b.classList.add('wait');
   try {
     await showAd();
@@ -448,41 +559,50 @@ document.querySelectorAll('[data-boost]').forEach(b => b.addEventListener('click
   }
   b.classList.remove('wait');
   S.adX2--;
-  if (kind === 'x2') S.x2Until = Date.now() + 60000;
+  if (kind === 'x2') S.x2Until = Date.now() + 600000;
   if (kind === 'shield') S.shield = true;
-  if (kind === 'reroll' && S.failCh >= 0) S.failCh = (S.failCh + 1) % 6;
-  S.adViews++; if (S.adViews >= 5) markAch('ads5'); completeMis('ad1');
+  if (kind === 'reroll' && S.failCh >= 0) S.failCh = (S.failCh + 1) % chCount();
+  if (kind === 'auto') S.autoLeftSec = (S.autoLeftSec || 0) + 30;
+  S.adViews++; if (S.adViews >= 5) markAch('ads5');
   toast(AD_CFG.adsgramBlockId ? 'ролик просмотрен' : 'ролик просмотрен (демо)');
   save(); render();
 }));
 $('offlineBtn').addEventListener('click', () => {
-  if (S.offlineMin <= 0) return toast('пока нечего забирать');
-  const got = S.offlineMin * 20; S.tokens += got; S.offlineMin = 0; float('+' + fmt(got)); save(); render();
+  const mins = Math.floor(S.offlineMin || 0);
+  if (mins <= 0) return toast('пока нечего забирать');
+  const got = mins * 20; S.tokens += got; S.offlineMin = 0; float('+' + fmt(got)); save(); render();
 });
-document.querySelectorAll('[data-up]').forEach(b => b.addEventListener('click', () => {
-  const k = b.dataset.up, costs = { speed: 120 * Math.pow(2, S.up.speed), channel: 800, offline: 400, tolerance: 300, auto: 1000 };
-  if (S.tokens < costs[k]) return;
-  S.tokens -= costs[k]; S.up[k]++;
-  if (k === 'offline') S.offlineMax = 120 + S.up.offline * 120;
+document.querySelectorAll('[data-up]').forEach((b) => b.addEventListener('click', () => {
+  const k = b.dataset.up;
+  if (!canBuy(k)) return;
+  S.tokens -= upgradeCost(k);
+  S.up[k] = (S.up[k] || 0) + 1;
+  if (k === 'auto') S.autoLeftSec = autoDurationSec();
   if (k === 'speed' && S.up.speed >= 3) markAch('rich');
   toast('улучшение куплено'); save(); render();
 }));
 document.addEventListener('click', (e) => {
   const mis = e.target.dataset && e.target.dataset.mis;
-  if (mis) { const m = S.missions.find(x => x.id === mis);
-    const ok = m.id === 'combo10' ? S.combo >= 10 : m.id === 'taps50' ? S.taps >= 50 : S.adViews >= 1;
-    if (!ok) return toast('ещё не выполнено');
-    m.done = true; S.tokens += m.r; float('+' + m.r); save(); render(); }
+  if (mis) {
+    const m = S.missions.find((x) => x.id === mis);
+    if (!m || m.done || !missionOk(m.id)) return toast('ещё не выполнено');
+    m.done = true; S.tokens += m.r; float('+' + m.r); save(); render();
+  }
 });
 $('spinBtn').addEventListener('click', () => {
   if (S.spinFree > 0) S.spinFree--; else if (S.spinAd > 0) S.spinAd--; else return toast('прокрутки кончились');
   const prizes = [100, 250, 500, 50, 150, 1000];
   const p = prizes[Math.floor(Math.random() * prizes.length)];
-  S.tokens += p; toast('выпало ' + p + ' токенов'); addXp(5); save(); render();
+  S.tokens += p; S.spins = (S.spins || 0) + 1;
+  toast('выпало ' + p + ' токенов'); addXp(5); save(); render();
 });
-$('streakBtn').addEventListener('click', () => { S.tokens += 200; toast('бонус дня: +200'); save(); render(); });
-// Обмен минут: только через сервер и только с подписью Telegram initData.
-// id запроса (tx) идемпотентен: повтор после обрыва связи не удвоит минуты.
+$('dailyBtn').addEventListener('click', () => {
+  const d = new Date().toDateString();
+  if (S.dailyDay === d) return toast('бонус дня уже получен');
+  S.dailyDay = d; S.tokens += 200; float('+200'); toast('бонус дня: +200'); save(); render();
+});
+// Обмен минут: только через сервер. tx идемпотентен: повтор после обрыва
+// связи не удвоит минуты. Обмениваем всё, что пускают токены и дневной лимит.
 let exBusy = false;
 $('exBtn').addEventListener('click', async () => {
   if (!ACCOUNT_UID) return toast('обмен минут работает в Telegram или в приложении Гатика');
@@ -490,44 +610,79 @@ $('exBtn').addEventListener('click', async () => {
   if (S.gameLeft !== null && S.gameLeft <= 0) return toast('дневной лимит 30 мин исчерпан');
   if (exBusy) return;
   exBusy = true;
-  const tx = 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
-  try {
-    const res = await apiPost('/v1/bonus/game', TG_INIT ? { initData: TG_INIT, tx } : { uid: ACCOUNT_UID, tx });
-    if (res.error === 'not_configured') toast('сервер ещё не настроен');
-    else if (res.error === 'auth-expired') toast('сессия Telegram устарела: закрой и открой игру заново');
-    else if (res.error === 'bad_tx' || res.error === 'bad-auth') toast('сервер не принял вход');
-    else if (res.granted) {
-      S.tokens -= 500;
-      S.minsToday += res.minutes || GAME_MIN;
-      if (typeof res.remainingMin === 'number') S.serverMin = res.remainingMin;
-      if (typeof res.gameLeftToday === 'number') S.gameLeft = res.gameLeftToday;
-      if (S.minsToday >= 10) markAch('m10');
-      float('+' + (res.minutes || GAME_MIN) + ' мин');
-      toast('+' + (res.minutes || GAME_MIN) + ' премиум-минут');
-    } else if (res.reason === 'game-limit') { S.gameLeft = 0; toast('дневной лимит 30 мин'); }
-    else if (res.reason === 'already') toast('этот обмен уже зачтён');
-    else toast('обмен не прошёл: ' + (res.reason || 'ошибка'));
-  } catch (e) {
-    toast('нет связи с сервером, попробуй ещё раз');
+  let done = 0, totalMin = 0, stopMsg = '';
+  while (S.tokens >= 500 && (S.gameLeft === null || S.gameLeft > 0)) {
+    const tx = 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+    try {
+      const res = await apiPost('/v1/bonus/game', TG_INIT ? { initData: TG_INIT, tx } : { uid: ACCOUNT_UID, tx });
+      if (res.granted) {
+        const m = res.minutes || GAME_MIN;
+        S.tokens -= 500; S.minsToday += m; totalMin += m; done++;
+        if (typeof res.remainingMin === 'number') S.serverMin = res.remainingMin;
+        if (typeof res.gameLeftToday === 'number') S.gameLeft = res.gameLeftToday;
+        if (S.minsToday >= 10) markAch('m10');
+      } else {
+        if (res.error === 'not_configured') stopMsg = 'сервер ещё не настроен';
+        else if (res.error === 'auth-expired') stopMsg = 'сессия Telegram устарела: закрой и открой игру заново';
+        else if (res.error === 'bad_tx' || res.error === 'bad-auth') stopMsg = 'сервер не принял вход';
+        else if (res.reason === 'game-limit') { S.gameLeft = 0; stopMsg = 'дневной лимит 30 мин'; }
+        else if (res.reason === 'already') stopMsg = 'этот обмен уже зачтён';
+        else stopMsg = 'обмен не прошёл: ' + (res.reason || 'ошибка');
+        break;
+      }
+    } catch (e) {
+      stopMsg = 'нет связи с сервером, попробуй ещё раз';
+      break;
+    }
+    if (S.gameLeft === null) break;
   }
-  exBusy = false; save(); render();
+  exBusy = false;
+  if (done > 0) { float('+' + totalMin + ' мин'); toast('+' + totalMin + ' премиум-минут'); }
+  else if (stopMsg) toast(stopMsg);
+  save(); render();
 });
-function markAch(id) { const a = S.ach.find(x => x.id === id); if (a && !a.got) { a.got = true; toast('достижение: ' + a.n); } }
-function completeMis(id) { const m = S.missions.find(x => x.id === id); if (m && !m.done) m.done = true; }
-// тикер: событие-«сбой» каждые 10 секунд без тапов, офлайн-доход, авто-кликер
+function markAch(id) { const a = S.ach.find((x) => x.id === id); if (a && !a.got) { a.got = true; toast('достижение: ' + a.n); } }
+function missionOk(id) {
+  return id === 'combo10' ? S.combo >= 10 : id === 'taps50' ? S.taps >= 50 :
+    id === 'ad1' ? S.adViews >= 1 : id === 'spin' ? (S.spins || 0) >= 1 : false;
+}
+// Сброс игры (dev/приложение): баланс, цепочка, улучшения и задания заново.
+// Обменянные сегодня минуты сохраняются, чтобы сброс не возвращал дневной лимит.
+if (APP_UID) {
+  $('resetLink').style.display = 'inline';
+  $('resetLink').addEventListener('click', () => {
+    if (!confirm('Сбросить прогресс игры?')) return;
+    const keepMins = S.minsToday, keepSeen = S.lastSeen, keepServerMin = S.serverMin, keepLeft = S.gameLeft;
+    Object.assign(S, freshState(), { minsToday: keepMins, lastSeen: keepSeen, serverMin: keepServerMin, gameLeft: keepLeft });
+    save(); render();
+  });
+}
+// Тикер: сбой по таймеру каждые 10 секунд, срок сбоя, авто-кликер.
 let tickLeft = 10;
 setInterval(() => {
-  render();
+  const now = Date.now();
+  dailyReset();
+  // Авто-кликер: запас секунд тратится только на открытой игре и без сбоя.
+  if (S.up.auto > 0 && S.autoLeftSec > 0 && S.failCh < 0) {
+    const n = chCount();
+    const ch = ((S.lastCh + 1 + (S.taps % (n - 1))) % n + n) % n;
+    S.autoLeftSec--;
+    tapChannel(ch, true);
+  }
+  // Срок сбоя вышел, а его не погасили — цепочка сбрасывается.
+  if (S.failCh >= 0 && S.failUntil > 0 && S.failUntil <= now) {
+    S.failCh = -1; S.failUntil = 0; S.combo = 1;
+    toast('сбой не погашен: цепочка ×1');
+  }
   if (S.failCh < 0 && --tickLeft <= 0) {
     tickLeft = 10;
-    if (S.combo > 1) { S.failCh = Math.floor(Math.random() * 6); toast('сбой в канале ' + (S.failCh + 1)); }
+    spawnFail(now);
   }
-  $('tick').textContent = '00:' + String(Math.max(0, tickLeft)).padStart(2, '0');
-  $('tickBar').style.width = (tickLeft / 10 * 100) + '%';
-  S.offlineMin = Math.min(S.offlineMax, S.offlineMin + 1 / 60);
-  if (S.up.auto && S.failCh < 0) tapChannel((S.lastCh + 1 + Math.floor(Math.random() * 5)) % 6);
+  render();
   save();
 }, 1000);
+window.addEventListener('pagehide', save);
+document.addEventListener('visibilitychange', save);
 render();
 refreshFromServer();
 </script>
