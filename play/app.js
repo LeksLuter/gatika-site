@@ -111,13 +111,16 @@ function freshState() {
     up: { speed: 0, channel: 0, offline: 0, tolerance: 0, auto: 0 },
     minsToday: 0, offlineMin: 0, level: 1, xp: 0,
     missions: defaultMissions(), taps: 0, ach: defaultAch(), adViews: 0,
-    autoLeftSec: 0, lastSeen: 0, rev: 0,
+    autoLeftSec: 0, lastSeen: 0, rev: 0, welcomed: false, firstExchange: false,
     // Серверные значения (приходят из /v1/bonus/state и /v1/bonus/game)
     gameLeft: null, serverMin: null,
   };
 }
 const S = freshState();
 const GAME_PER_DAY = 6, GAME_MIN = 5; // 6 обменов по 5 мин = 30 мин в день
+// Стоимость обмена: первый обмен новичку дешевле (быстрый первый успех), дальше 500.
+const FIRST_EXCHANGE_COST = 300, EXCHANGE_COST = 500;
+function exCost() { return S.firstExchange ? EXCHANGE_COST : FIRST_EXCHANGE_COST; }
 // Адреса API: основной сервер шлюза и резервный воркер.
 const API_HOSTS = ['https://api.gatika.ru:8443', 'https://gatika-access.goldklonleks.workers.dev'];
 async function apiGet(path) {
@@ -297,6 +300,8 @@ function load() {
   accrueOffline();
 }
 load();
+// Приветственный бонус один раз: быстрый первый успех у новичка.
+if (!S.welcomed) { S.welcomed = true; S.tokens += 150; try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
 
 const NAMES = ['Новичок', 'Оператор', 'Инженер', 'Архитектор', 'Мастер потока', 'Легенда'];
 const $ = (id) => document.getElementById(id);
@@ -314,11 +319,18 @@ function addXp(n) {
 }
 // Число открытых каналов: сначала два, остальные покупаются «Открыть канал».
 function chCount() { return Math.min(6, 2 + S.up.channel); }
-function offlineMaxMin() { return 120 + S.up.offline * 120; }
-function failWindowMs() { return 5000 + S.up.speed * 1000; }
+function offlineMaxMin() { return 90 + S.up.offline * 60; }
+function failWindowMs() { return 5000 + Math.min(15, S.up.speed || 0) * 1000; }
 function autoDurationSec() { return 10 + S.up.auto * 8; }
 // Награда за тап равна цепочке; ролик ×2 удваивает её на 10 минут.
-function tapReward() { const base = S.combo; return Date.now() < S.x2Until ? base * 2 : base; }
+function tapReward() {
+  // Потолок минут фиксирован (30/день), поэтому большие множители добивали бы его
+  // за минуту и отбивали желание играть/смотреть рекламу. Рост — от каналов (combo
+  // 2..6) и лёгкого бонуса за уровень (до ×1.5), не от «силы тапа».
+  const levelBonus = Math.min(1.5, 1 + 0.02 * (S.level - 1));
+  const base = Math.round(S.combo * levelBonus);
+  return Date.now() < S.x2Until ? base * 2 : base;
+}
 function dailyReset() {
   const d = new Date().toDateString();
   if (d !== S.adDay) {
@@ -326,7 +338,7 @@ function dailyReset() {
   }
 }
 const UPGRADES = {
-  speed: { max: 20, cost: (l) => 120 * Math.pow(2, l) },
+  speed: { max: 15, cost: (l) => 120 * Math.pow(2, l) },
   channel: { max: 4, cost: (l) => 200 * (1 + l) },
   offline: { max: 99, cost: () => 400 },
   tolerance: { max: 1, cost: () => 300 },
@@ -358,9 +370,9 @@ function render() {
   const needTgApp = !inTg && !!DEVICE_UID && !!BOT_USER; // приложение: ролики в Telegram
   $('exSub').textContent = noAcc ? 'обмен работает в Telegram или в приложении Гатика'
     : !ADS_AVAILABLE ? (needTgApp ? 'обмен за ролик — в Telegram, минуты придут на этот счёт' : 'обмен за ролик работает в Telegram')
-    : tgOnly ? '500 ток + ролик = ' + GAME_MIN + ' мин · минуты на счёт Telegram'
-    : '500 ток + ролик = ' + GAME_MIN + ' мин · сегодня ' + S.minsToday + ' из ' + (GAME_PER_DAY * GAME_MIN) + ' мин' + (S.gameLeft === null ? '' : ' · осталось обменов: ' + S.gameLeft);
-  $('exBtn').classList.toggle('off', noAcc || !ADS_AVAILABLE || S.tokens < 500 || (S.gameLeft !== null && S.gameLeft <= 0));
+    : tgOnly ? exCost() + ' ток + ролик = ' + GAME_MIN + ' мин · минуты на счёт Telegram'
+    : exCost() + ' ток + ролик = ' + GAME_MIN + ' мин · сегодня ' + S.minsToday + ' из ' + (GAME_PER_DAY * GAME_MIN) + ' мин' + (S.gameLeft === null ? '' : ' · осталось обменов: ' + S.gameLeft);
+  $('exBtn').classList.toggle('off', noAcc || !ADS_AVAILABLE || S.tokens < exCost() || (S.gameLeft !== null && S.gameLeft <= 0));
   // Кнопка в Telegram со startapp = ключ устройства: привязывает минуты к приложению.
   const tgRow = $('tgRow');
   tgRow.style.display = needTgApp ? '' : 'none';
@@ -371,7 +383,7 @@ function render() {
       : 'https://t.me/' + encodeURIComponent(BOT_USER) + '?startapp=' + DEVICE_UID;
   }
   const offMin = Math.floor(S.offlineMin || 0);
-  $('offlineSub').textContent = '+' + fmt(offMin * 20) + ' ток · копилось ' + offMin + ' мин из ' + offlineMaxMin();
+  $('offlineSub').textContent = '+' + fmt(offMin * 6) + ' ток · копилось ' + offMin + ' мин из ' + offlineMaxMin();
   $('x2Sub').textContent = (S.x2Until > Date.now() ? 'активно ещё ' + Math.ceil((S.x2Until - Date.now()) / 1000) + ' с · ' : 'на 10 мин · ') + S.adX2 + ' из 2 сегодня';
   $('shieldSub').textContent = S.shield ? 'щит заряжен' : 'не потерять цепочку';
   $('autoSub').textContent = S.up.auto > 0 ? 'осталось ' + Math.max(0, S.autoLeftSec || 0) + ' с · +30 с за ролик' : 'нужен авто-кликер';
@@ -388,7 +400,7 @@ function render() {
   }
   $('u1Sub').textContent = '+1 с к гашению сбоя · ур. ' + S.up.speed;
   $('u2Sub').textContent = 'новый канал · открыто ' + chCount() + ' из 6';
-  $('u3Sub').textContent = 'копилка ' + (2 + S.up.offline * 2) + ' ч';
+  $('u3Sub').textContent = 'копилка ' + offlineMaxMin() + ' мин';
   $('u4Sub').textContent = 'штраф за повтор ' + (S.up.tolerance ? '60%' : '40%');
   $('u5Sub').textContent = S.up.auto ? 'ур. ' + S.up.auto + ' · запас ' + autoDurationSec() + ' с' : '10 + 8·ур. с · купи за 600';
   // задания
@@ -512,7 +524,7 @@ document.querySelectorAll('[data-boost]').forEach((b) => b.addEventListener('cli
 $('offlineBtn').addEventListener('click', () => {
   const mins = Math.floor(S.offlineMin || 0);
   if (mins <= 0) return toast('пока нечего забирать');
-  const got = mins * 20; S.tokens += got; S.offlineMin = 0; float('+' + fmt(got)); save(); render();
+  const got = mins * 6; S.tokens += got; S.offlineMin = 0; float('+' + fmt(got)); save(); render();
 });
 document.querySelectorAll('[data-up]').forEach((b) => b.addEventListener('click', () => {
   const k = b.dataset.up;
@@ -549,12 +561,12 @@ let exBusy = false;
 $('exBtn').addEventListener('click', async () => {
   if (!ACCOUNT_UID) return toast('обмен минут работает в Telegram или в приложении Гатика');
   if (!ADS_AVAILABLE) return toast('обмен за ролик доступен в Telegram');
-  if (S.tokens < 500) return toast('нужно 500 токенов');
+  if (S.tokens < exCost()) return toast('нужно ' + exCost() + ' токенов');
   if (S.gameLeft !== null && S.gameLeft <= 0) return toast('дневной лимит 30 мин исчерпан');
   if (exBusy) return;
   exBusy = true;
   let done = 0, totalMin = 0, stopMsg = '';
-  while (S.tokens >= 500 && (S.gameLeft === null || S.gameLeft > 0)) {
+  while (S.tokens >= exCost() && (S.gameLeft === null || S.gameLeft > 0)) {
     // Каждый обмен — только за досмотренный ролик. Нет ролика — нет минут.
     try {
       await showAd();
@@ -570,7 +582,7 @@ $('exBtn').addEventListener('click', async () => {
       const res = await apiPost('/v1/bonus/game', body);
       if (res.granted) {
         const m = res.minutes || GAME_MIN;
-        S.tokens -= 500; S.minsToday += m; totalMin += m; done++;
+        S.tokens -= exCost(); S.firstExchange = true; S.minsToday += m; totalMin += m; done++;
         if (typeof res.remainingMin === 'number') S.serverMin = res.remainingMin;
         if (typeof res.gameLeftToday === 'number') S.gameLeft = res.gameLeftToday;
         if (S.minsToday >= 10) markAch('m10');
