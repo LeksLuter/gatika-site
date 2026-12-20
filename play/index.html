@@ -383,14 +383,20 @@ function profileSnapshot() {
 }
 // Сохранение прогресса: localStorage (Telegram может перезагрузить страницу) и
 // сервер (общий профиль на аккаунт, чтобы устройства видели одни данные).
-// `rev` — версия прогресса (время последнего сохранения), отдельная от `lastSeen`
-// (якорь офлайн-дохода). Иначе fresh-устройство ставит lastSeen=now при загрузке и
-// «перебивает» серверный профиль, из-за чего синк не срабатывал.
-// `synced` — до первого чтения с сервера ничего не пушим, чтобы не затереть чужое.
+//
+// Синк устроен так, чтобы устройства с одним Telegram ID сходились и никто не
+// затирал чужой прогресс:
+//  - `synced` — пока не прочитали сервер (хотя бы раз), НИЧЕГО не пушим. Пустое
+//    или свежее устройство не перебьёт сервер своим нулём.
+//  - `rev` — версия успешно сохранённого на сервере профиля (время). Меняем её
+//    ТОЛЬКО после удачной отправки, а не на каждом локальном сохранении. Иначе
+//    после неудачной отправки устройство считало бы себя «новее» сервера и
+//    переставало подтягивать общий профиль — отсюда и расходились данные.
+//  - Миграция старого клиента (у него `rev` = 0): при первом запуске берём тот
+//    профиль, где больше прогресса (по токенам), чтобы никто не потерял данные.
 let pushAt = 0, pushTimer = 0, synced = false;
 function save() {
   S.lastSeen = Date.now();
-  S.rev = S.lastSeen;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {}
   schedulePush();
 }
@@ -404,26 +410,39 @@ function schedulePush() {
 }
 async function pushProfile() {
   if (!PROFILE_UID || !synced) return;
+  const rev = Date.now();
   try {
-    const body = { profile: profileSnapshot(), lastSeen: S.rev || Date.now() };
+    const body = { profile: profileSnapshot(), lastSeen: rev };
     if (TG_INIT) body.initData = TG_INIT; else body.uid = PROFILE_UID;
-    await apiPost('/v1/bonus/profile', body);
+    const r = await apiPost('/v1/bonus/profile', body);
+    if (r && (r.ok || r.accepted)) S.rev = rev;
   } catch (e) {}
 }
 async function pullProfile() {
   if (!PROFILE_UID) { synced = true; return; }
-  try {
-    const q = TG_INIT
-      ? ('initData=' + encodeURIComponent(TG_INIT))
-      : ('uid=' + encodeURIComponent(PROFILE_UID));
-    const r = await apiGet('/v1/bonus/profile?' + q);
-    // Сервер новее локального (по rev) — играли на другом устройстве, забираем.
-    if (r && r.profile && typeof r.profile === 'object' && (r.lastSeen || 0) > (S.rev || 0)) {
-      mergeProfile(r.profile);
-      accrueOffline();
+  let ok = false;
+  for (let attempt = 0; attempt < 3 && !ok; attempt++) {
+    try {
+      const q = TG_INIT
+        ? ('initData=' + encodeURIComponent(TG_INIT))
+        : ('uid=' + encodeURIComponent(PROFILE_UID));
+      const r = await apiGet('/v1/bonus/profile?' + q);
+      ok = true;
+      if (r && r.profile && typeof r.profile === 'object') {
+        const localRev = S.rev || 0, serverRev = r.lastSeen || 0;
+        if (localRev === 0) {
+          if ((r.profile.tokens || 0) > (S.tokens || 0)) { mergeProfile(r.profile); accrueOffline(); }
+        } else if (serverRev > localRev) {
+          mergeProfile(r.profile);
+          accrueOffline();
+        }
+      }
+    } catch (e) {
+      if (attempt < 2) await new Promise((z) => setTimeout(z, 1500));
     }
-  } catch (e) {}
-  synced = true;
+  }
+  if (ok) synced = true;
+  else setTimeout(() => { if (!synced) pullProfile(); }, 8000);
   render();
 }
 function mergeProfile(d) {
