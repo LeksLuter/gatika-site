@@ -394,7 +394,7 @@ function profileSnapshot() {
 //    переставало подтягивать общий профиль — отсюда и расходились данные.
 //  - Миграция старого клиента (у него `rev` = 0): при первом запуске берём тот
 //    профиль, где больше прогресса (по токенам), чтобы никто не потерял данные.
-let pushAt = 0, pushTimer = 0, synced = false;
+let pushAt = 0, pushTimer = 0, synced = false, lastPushedSig = '';
 function save() {
   S.lastSeen = Date.now();
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {}
@@ -408,14 +408,29 @@ function schedulePush() {
     pushTimer = setTimeout(() => { pushTimer = 0; pushAt = Date.now(); pushProfile(); }, 5000 - (now - pushAt));
   }
 }
+// Подпись только значимого прогресса: по ней решаем, есть ли что отправлять.
+// Без неё простаивающее устройство каждую секунду переписывало общий профиль
+// своим (возможно пустым) состоянием — из-за этого устройства и расходились.
+function progressSig() {
+  const p = profileSnapshot();
+  return JSON.stringify({
+    tokens: p.tokens, level: p.level, xp: p.xp, up: p.up, taps: p.taps,
+    spins: p.spins, spinFree: p.spinFree, adViews: p.adViews, minsToday: p.minsToday,
+    dailyDay: p.dailyDay,
+    missions: (p.missions || []).map((m) => [m.id, !!m.done]),
+    ach: (p.ach || []).map((a) => [a.id, !!a.got]),
+  });
+}
 async function pushProfile() {
   if (!PROFILE_UID || !synced) return;
+  const sig = progressSig();
+  if (sig === lastPushedSig) return; // прогресс не менялся — не трогаем сервер
   const rev = Date.now();
   try {
     const body = { profile: profileSnapshot(), lastSeen: rev };
     if (TG_INIT) body.initData = TG_INIT; else body.uid = PROFILE_UID;
     const r = await apiPost('/v1/bonus/profile', body);
-    if (r && (r.ok || r.accepted)) S.rev = rev;
+    if (r && (r.ok || r.accepted)) { S.rev = rev; lastPushedSig = sig; }
   } catch (e) {}
 }
 async function pullProfile() {
