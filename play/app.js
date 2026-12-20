@@ -461,15 +461,22 @@ function render() {
 function updateBar(now) {
   const t = now || Date.now();
   const failActive = S.failCh >= 0;
-  const total = failActive ? Math.max(1, Math.ceil(failWindowMs() / 1000)) : 10;
-  const left = failActive ? Math.max(0, Math.ceil((S.failUntil - t) / 1000)) : Math.max(0, tickLeft);
   $('tickLabel').textContent = failActive ? 'сбой: гаси красный' : 'до события';
   $('tickLabel').style.color = failActive ? 'var(--danger)' : '';
-  $('tick').textContent = String(left).padStart(2, '0') + ' / ' + String(total).padStart(2, '0') + ' с';
-  $('tick').style.color = failActive ? 'var(--danger)' : '';
   const bar = $('tickBar');
-  bar.style.width = (Math.max(0, Math.min(1, left / total)) * 100) + '%';
-  bar.style.background = failActive ? 'var(--danger)' : '';
+  if (failActive) {
+    // Сбой без срока — держится, пока не тапнешь красный канал.
+    $('tick').textContent = 'тапни красный';
+    $('tick').style.color = 'var(--danger)';
+    bar.style.width = '100%';
+    bar.style.background = 'var(--danger)';
+  } else {
+    const left = Math.max(0, tickLeft);
+    $('tick').textContent = String(left).padStart(2, '0') + ' / 10 с';
+    $('tick').style.color = '';
+    bar.style.width = (Math.max(0, Math.min(1, left / 10)) * 100) + '%';
+    bar.style.background = '';
+  }
 }
 function float(txt, color) {
   const f = document.createElement('div'); f.className = 'float'; f.textContent = txt;
@@ -482,8 +489,8 @@ function spawnFail(now) {
   const n = chCount();
   if (S.failCh >= 0 || n < 2) return;
   S.failCh = ((S.lastCh + 1 + (S.taps % (n - 1))) % n + n) % n;
-  S.failUntil = now + failWindowMs();
-  toast('сбой в канале ' + (S.failCh + 1));
+  S.failUntil = 0; // без срока: держится, пока не тапнешь красный
+  toast('сбой в канале ' + (S.failCh + 1) + ' — гаси тапом');
 }
 function tapChannel(i, auto) {
   if (i < 0 || i >= chCount()) return;
@@ -686,11 +693,7 @@ setInterval(() => {
     S.autoLeftSec--;
     tapChannel(ch, true);
   }
-  // Срок сбоя вышел, а его не погасили — цепочка сбрасывается.
-  if (S.failCh >= 0 && S.failUntil > 0 && S.failUntil <= now) {
-    S.failCh = -1; S.failUntil = 0; S.combo = 1;
-    toast('сбой не погашен: цепочка ×1');
-  }
+  // Сбой гасится ТОЛЬКО тапом по красному каналу — авто-сброса по времени нет.
   if (S.failCh < 0 && --tickLeft <= 0) {
     tickLeft = 10;
     spawnFail(now);
