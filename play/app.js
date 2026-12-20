@@ -107,7 +107,7 @@ function freshState() {
   return {
     tokens: 0, combo: 1, lastCh: -1, repeats: 0, failCh: -1, failUntil: 0, shield: false,
     x2Until: 0, adX2: 2, adDay: new Date().toDateString(), dailyDay: '',
-    spinFree: 1, spinAd: 0, spins: 0, streak: 1, streakDay: '', dayTaps: 0, dayAdViews: 0, daySpins: 0, missionsDay: '',
+    spinFree: 1, spinAd: 0, spins: 0, streak: 1, streakDay: '', dayTaps: 0, dayAdViews: 0, daySpins: 0, missionsDay: '', weekKey: '', weekAds: 0, weekDone: false,
     up: { speed: 0, channel: 0, offline: 0, tolerance: 0, auto: 0 },
     minsToday: 0, offlineMin: 0, level: 1, xp: 0,
     missions: defaultMissions(), taps: 0, ach: defaultAch(), adViews: 0,
@@ -345,6 +345,7 @@ function tapReward() {
   const base = Math.round(S.combo * levelBonus * streakBonus);
   return Date.now() < S.x2Until ? base * 2 : base;
 }
+function weekKeyOf(d) { const n = new Date(d); const onejan = new Date(n.getFullYear(), 0, 1); const w = Math.ceil(((n - onejan) / 86400000 + onejan.getDay() + 1) / 7); return n.getFullYear() + '-W' + w; }
 function dailyReset() {
   const d = new Date().toDateString();
   if (d !== S.adDay) {
@@ -364,6 +365,9 @@ function dailyReset() {
     for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = pool[i]; pool[i] = pool[j]; pool[j] = t; }
     S.missions = pool.slice(0, 3).map((m) => ({ id: m.id, t: m.t, done: false, r: m.r }));
   }
+  // Недельная цель: 10 роликов за неделю → +1000 ток (сбрасывается в новый год-неделю).
+  const wk = weekKeyOf(Date.now());
+  if (wk !== S.weekKey) { S.weekKey = wk; S.weekAds = 0; S.weekDone = false; }
 }
 const UPGRADES = {
   speed: { max: 15, cost: (l) => 120 * Math.pow(2, l) },
@@ -439,6 +443,8 @@ function render() {
   }).join('');
   $('spinSub').textContent = S.spinFree + ' бесплатная · ' + S.spinAd + ' за ролик';
   $('streakSub').textContent = S.streak + ' дн · +' + (5 * Math.min(7, Math.max(0, (S.streak || 1) - 1))) + '% к тапу';
+  $('weekSub').textContent = S.weekDone ? 'получено · +1000 ток' : Math.min(10, S.weekAds || 0) + ' / 10 роликов · +1000 ток';
+  $('weekBtn').classList.toggle('off', !!S.weekDone || (S.weekAds || 0) < 10);
   // Акцент на защите цепочки, когда она высокая: щит/переброс подсвечиваем.
   document.querySelectorAll('[data-boost]').forEach((b) => {
     const k = b.dataset.boost;
@@ -551,7 +557,7 @@ document.querySelectorAll('[data-boost]').forEach((b) => b.addEventListener('cli
   if (kind === 'shield') S.shield = true;
   if (kind === 'reroll' && S.failCh >= 0) S.failCh = (S.failCh + 1) % chCount();
   if (kind === 'auto') S.autoLeftSec = (S.autoLeftSec || 0) + 30;
-  S.adViews++; S.dayAdViews = (S.dayAdViews || 0) + 1; if (S.adViews >= 5) markAch('ads5');
+  S.adViews++; S.dayAdViews = (S.dayAdViews || 0) + 1; S.weekAds = (S.weekAds || 0) + 1; if (S.adViews >= 5) markAch('ads5');
   toast('ролик просмотрен');
   save(); render();
 }));
@@ -583,6 +589,11 @@ $('spinBtn').addEventListener('click', () => {
   const p = prizes[Math.floor(Math.random() * prizes.length)];
   S.tokens += p; S.spins = (S.spins || 0) + 1; S.daySpins = (S.daySpins || 0) + 1;
   toast('выпало ' + p + ' токенов'); addXp(5); save(); render();
+});
+$('weekBtn').addEventListener('click', () => {
+  if (S.weekDone) return;
+  if ((S.weekAds || 0) < 10) return toast('посмотри ещё роликов: ' + (S.weekAds || 0) + ' / 10');
+  S.weekDone = true; S.tokens += 1000; float('+1000'); toast('недельная цель: +1000 ток'); save(); render();
 });
 $('dailyBtn').addEventListener('click', () => {
   const d = new Date().toDateString();
