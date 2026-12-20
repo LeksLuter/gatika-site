@@ -335,6 +335,8 @@ function addXp(n) {
 // Число открытых каналов: сначала два, остальные покупаются «Открыть канал».
 function chCount() { return Math.min(6, 2 + S.up.channel); }
 function offlineMaxMin() { return 90 + S.up.offline * 60; }
+// Ставка офлайн-дохода: базовая 6 ток/мин, +3 за каждый уровень прокачки копилки.
+function offlineRate() { return 6 + (S.up.offline || 0) * 3; }
 function failWindowMs() { return 5000 + Math.min(15, S.up.speed || 0) * 1000; }
 function autoDurationSec() { return 10 + S.up.auto * 8; }
 // Награда за тап равна цепочке; ролик ×2 удваивает её на 10 минут.
@@ -374,7 +376,7 @@ function dailyReset() {
 const UPGRADES = {
   speed: { max: 15, cost: (l) => 120 * Math.pow(2, l) },
   channel: { max: 4, cost: (l) => 200 * (1 + l) },
-  offline: { max: 99, cost: () => 400 },
+  offline: { max: 20, cost: (l) => Math.round(400 * Math.pow(1.55, l)) },
   tolerance: { max: 1, cost: () => 300 },
   auto: { max: 5, cost: (l) => 600 * Math.pow(2, l) },
 };
@@ -418,7 +420,7 @@ function render() {
       : 'https://t.me/' + encodeURIComponent(BOT_USER) + '?startapp=' + DEVICE_UID;
   }
   const offMin = Math.floor(S.offlineMin || 0);
-  $('offlineSub').textContent = '+' + fmt(offMin * 6) + ' ток · копилось ' + offMin + ' мин из ' + offlineMaxMin();
+  $('offlineSub').textContent = '+' + fmt(offMin * offlineRate()) + ' ток · копилось ' + offMin + ' мин из ' + offlineMaxMin();
   $('x2Sub').textContent = (S.x2Until > Date.now() ? 'активно ещё ' + Math.ceil((S.x2Until - Date.now()) / 1000) + ' с · ' : 'на 10 мин · ') + S.adX2 + ' из 2 сегодня';
   $('shieldSub').textContent = S.shield ? 'щит заряжен' : 'не потерять цепочку';
   $('autoSub').textContent = S.up.auto > 0 ? 'осталось ' + Math.max(0, S.autoLeftSec || 0) + ' с · +30 с за ролик' : 'нужен авто-кликер';
@@ -435,7 +437,7 @@ function render() {
   }
   $('u1Sub').textContent = '+1 с к гашению сбоя · ур. ' + S.up.speed;
   $('u2Sub').textContent = 'новый канал · открыто ' + chCount() + ' из 6';
-  $('u3Sub').textContent = 'копилка ' + offlineMaxMin() + ' мин';
+  $('u3Sub').textContent = '+' + offlineRate() + ' ток/мин · копилка ' + offlineMaxMin() + ' мин';
   $('u4Sub').textContent = 'штраф за повтор ' + (S.up.tolerance ? '60%' : '40%');
   $('u5Sub').textContent = S.up.auto ? 'ур. ' + S.up.auto + ' · запас ' + autoDurationSec() + ' с' : '10 + 8·ур. с · купи за 600';
   // задания
@@ -574,7 +576,7 @@ document.querySelectorAll('[data-boost]').forEach((b) => b.addEventListener('cli
 $('offlineBtn').addEventListener('click', () => {
   const mins = Math.floor(S.offlineMin || 0);
   if (mins <= 0) return toast('пока нечего забирать');
-  const got = mins * 6; S.tokens += got; S.offlineMin = 0; float('+' + fmt(got)); save(); render();
+  const got = mins * offlineRate(); S.tokens += got; S.offlineMin = 0; float('+' + fmt(got)); save(); render();
 });
 document.querySelectorAll('[data-up]').forEach((b) => b.addEventListener('click', () => {
   const k = b.dataset.up;
