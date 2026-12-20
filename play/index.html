@@ -41,14 +41,16 @@
          border:1px solid #163023;border-radius:50%;transition:box-shadow .3s}
   .node{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px;border-radius:18px;
         display:grid;place-items:center;font-weight:800;font-size:12px;cursor:pointer;user-select:none;
-        background:var(--panel);border:2px solid var(--line);color:var(--dim);transition:transform .08s,background .2s}
-  .node:active{transform:scale(.94)}
+        touch-action:manipulation;
+        background:var(--panel);border:2px solid var(--line);color:var(--dim);transition:filter .08s,background .2s}
+  /* Нажатие не двигает канал: иначе палец отпускает уже другую точку и тап теряется. */
+  .node:active{filter:brightness(1.35)}
   .node .lbl{font-size:9px;font-weight:700;opacity:.8;margin-top:-2px}
   .node.on{background:#123A24;border-color:#245C3A;color:var(--accent);box-shadow:0 0 18px rgba(53,224,125,.25)}
   .node.front{background:#14301F;border-color:var(--accent);color:var(--accent)}
   .node.hot{background:#3A1F23;border-color:#6B2F36;color:var(--danger);animation:pulse 1s ease-in-out infinite}
   .node.done{opacity:.45}
-  @keyframes pulse{50%{transform:scale(1.1)}}
+  @keyframes pulse{50%{filter:brightness(1.5)}}
   .n1{transform:rotate(0deg) translate(131px) rotate(0deg)} .n2{transform:rotate(60deg) translate(131px) rotate(-60deg)}
   .n3{transform:rotate(120deg) translate(131px) rotate(-120deg)} .n4{transform:rotate(180deg) translate(131px) rotate(-180deg)}
   .n5{transform:rotate(240deg) translate(131px) rotate(-240deg)} .n6{transform:rotate(300deg) translate(131px) rotate(-300deg)}
@@ -196,8 +198,12 @@
 
   <div class="convert" style="margin-top:8px">
     <div class="row">
-      <div><div class="t">Обмен на минуты</div><div class="s" id="exSub">500 ток = 5 мин · сегодня 0 из 30 мин</div></div>
+      <div><div class="t">Обмен на минуты</div><div class="s" id="exSub">500 ток + ролик = 5 мин · сегодня 0 из 30 мин</div></div>
       <button class="btn" id="exBtn">Обменять</button>
+    </div>
+    <div class="row" id="tgRow" style="display:none">
+      <div><div class="t">Ролики в Telegram</div><div class="s">Открой игру в Telegram — минуты придут на этот счёт</div></div>
+      <a class="btn ad" id="tgLink" style="text-decoration:none" rel="noopener">Открыть</a>
     </div>
   </div>
 
@@ -224,6 +230,9 @@ if (TG && TG.initData !== undefined) {
 // Пользователь Telegram: id нужен серверу, чтобы начислять минуты на его учётку
 const TG_USER = (TG && TG.initDataUnsafe && TG.initDataUnsafe.user) ? TG.initDataUnsafe.user : null;
 const TG_INIT = (TG && TG.initData) ? TG.initData : '';
+const AD_CFG = window.GATIKA_PLAY || {};
+// Имя бота из config.js: по нему кнопка «Открыть» ведёт в Telegram с ключом устройства.
+const BOT_USER = String(AD_CFG.botUsername || '').trim();
 // Приложение Гатика открывает страницу в браузере и передаёт ключ устройства
 // в адресе (?uid=<64 hex>). Тогда минуты идут на счёт приложения.
 const APP_UID = (() => {
@@ -232,15 +241,37 @@ const APP_UID = (() => {
     return /^[0-9a-f]{64}$/.test(u) ? u : '';
   } catch (e) { return ''; }
 })();
-// Один счёт на два входа: Telegram ID в мини-приложении или ключ устройства в приложении.
-const ACCOUNT_UID = (TG_INIT && TG_USER) ? ('tg:' + TG_USER.id) : (APP_UID || '');
+// Telegram открывает игру по ссылке t.me/<бот>?startapp=<ключ устройства>:
+// ключ приходит в start_param. Это привязывает минуты из Telegram к счёту приложения.
+const TG_START = (() => {
+  try {
+    let raw = (TG && TG.initDataUnsafe && TG.initDataUnsafe.start_param) || '';
+    if (!raw && location.hash.length > 1) {
+      raw = new URLSearchParams(location.hash.slice(1)).get('tgWebAppStartParam') || '';
+    }
+    const u = String(raw).toLowerCase();
+    return /^[0-9a-f]{64}$/.test(u) ? u : '';
+  } catch (e) { return ''; }
+})();
+// Привязка запоминается в Telegram: при следующем входе через меню бота
+// start_param может не прийти, а минуты должны идти на тот же счёт.
+const UID_KEY = 'gatika-play-device-uid';
+let DEVICE_UID = TG_START || APP_UID || '';
+try {
+  if (TG_START) localStorage.setItem(UID_KEY, TG_START);
+  else {
+    const saved = (localStorage.getItem(UID_KEY) || '').toLowerCase();
+    if (!DEVICE_UID && /^[0-9a-f]{64}$/.test(saved)) DEVICE_UID = saved;
+  }
+} catch (e) {}
+// Один счёт на два входа: ключ устройства (приложение или Telegram по ссылке)
+// или Telegram ID, если привязки к устройству ещё нет.
+const ACCOUNT_UID = (TG_INIT && TG_USER) ? (DEVICE_UID || ('tg:' + TG_USER.id)) : (APP_UID || '');
 
 // ===== Реклама Adsgram (модуль Reward) =====
-// Пока config.js не заполнен (adsgramBlockId пуст), кнопки «Смотреть» работают
-// как демо. После регистрации площадки в Adsgram владелец вписывает blockId.
-const AD_CFG = window.GATIKA_PLAY || {};
+// Ролики показываются только внутри Telegram Mini App. В браузере Гатики
+// рекламного SDK нет, поэтому обмен минут там закрыт: без ролика минуты не выдаём.
 let adController = null;
-// Adsgram работает только внутри Telegram: в приложении Гатика ролика нет.
 const ADS_AVAILABLE = !!(TG_INIT && TG_USER);
 function initAds() {
   const id = String(AD_CFG.adsgramBlockId || '').trim();
@@ -255,9 +286,9 @@ function initAds() {
 function showAd() {
   return new Promise((resolve, reject) => {
     const id = String(AD_CFG.adsgramBlockId || '').trim();
-    if (!ADS_AVAILABLE) { reject(new Error('реклама доступна только в Telegram')); return; }
-    if (!id) { setTimeout(() => resolve({ demo: true, done: true }), 250); return; }
-    if (!adController) { reject(new Error('Реклама ещё загружается, повтори')); return; }
+    if (!ADS_AVAILABLE) { reject(new Error('ролики показывают только в Telegram')); return; }
+    if (!id) { reject(new Error('реклама ещё не подключена')); return; }
+    if (!adController) { reject(new Error('реклама ещё загружается, повтори')); return; }
     adController.show().then((res) => {
       // Adsgram отдаёт done только за досмотренный ролик
       if (res && (res.done || res.status === 'success')) resolve(res);
@@ -430,10 +461,26 @@ function render() {
   });
   $('minLeft').textContent = (S.serverMin === null ? '—' : S.serverMin) + ' мин';
   $('minSub').textContent = ACCOUNT_UID ? 'в Гатике' : 'открой в Telegram';
-  const noTg = !ACCOUNT_UID;
-  $('exSub').textContent = noTg ? 'обмен работает в Telegram или в приложении Гатика'
-    : '500 ток = ' + GAME_MIN + ' мин · сегодня ' + S.minsToday + ' из ' + (GAME_PER_DAY * GAME_MIN) + ' мин' + (S.gameLeft === null ? '' : ' · осталось обменов: ' + S.gameLeft);
-  $('exBtn').classList.toggle('off', noTg || S.tokens < 500 || (S.gameLeft !== null && S.gameLeft <= 0));
+  // Обмен минут идёт только за rewarded-ролик (Adsgram в Telegram).
+  // В браузере Гатики и в обычном браузере рекламы нет — обмен закрыт.
+  const noAcc = !ACCOUNT_UID;
+  const inTg = !!(TG_INIT && TG_USER);
+  const tgOnly = inTg && !DEVICE_UID; // Telegram без привязки к счёту приложения
+  const needTgApp = !inTg && !!DEVICE_UID && !!BOT_USER; // приложение: ролики в Telegram
+  $('exSub').textContent = noAcc ? 'обмен работает в Telegram или в приложении Гатика'
+    : !ADS_AVAILABLE ? (needTgApp ? 'обмен за ролик — в Telegram, минуты придут на этот счёт' : 'обмен за ролик работает в Telegram')
+    : tgOnly ? '500 ток + ролик = ' + GAME_MIN + ' мин · минуты на счёт Telegram'
+    : '500 ток + ролик = ' + GAME_MIN + ' мин · сегодня ' + S.minsToday + ' из ' + (GAME_PER_DAY * GAME_MIN) + ' мин' + (S.gameLeft === null ? '' : ' · осталось обменов: ' + S.gameLeft);
+  $('exBtn').classList.toggle('off', noAcc || !ADS_AVAILABLE || S.tokens < 500 || (S.gameLeft !== null && S.gameLeft <= 0));
+  // Кнопка в Telegram со startapp = ключ устройства: привязывает минуты к приложению.
+  const tgRow = $('tgRow');
+  tgRow.style.display = needTgApp ? '' : 'none';
+  if (needTgApp) {
+    // В браузере Гатики сразу открываем Telegram (схема tg://), иначе — ссылка t.me.
+    $('tgLink').href = window.GatikaHost
+      ? 'tg://resolve?domain=' + encodeURIComponent(BOT_USER) + '&startapp=' + DEVICE_UID
+      : 'https://t.me/' + encodeURIComponent(BOT_USER) + '?startapp=' + DEVICE_UID;
+  }
   const offMin = Math.floor(S.offlineMin || 0);
   $('offlineSub').textContent = '+' + fmt(offMin * 20) + ' ток · копилось ' + offMin + ' мин из ' + offlineMaxMin();
   $('x2Sub').textContent = (S.x2Until > Date.now() ? 'активно ещё ' + Math.ceil((S.x2Until - Date.now()) / 1000) + ' с · ' : 'на 10 мин · ') + S.adX2 + ' из 2 сегодня';
@@ -537,7 +584,13 @@ function tapChannel(i, auto) {
   addXp(2);
   if (!auto) { save(); render(); }
 }
-nodes().forEach((n, i) => n.addEventListener('click', () => tapChannel(i)));
+// Тап ловим на pointerdown: на телефоне срабатывает сразу и не теряется,
+// если палец чуть сдвинулся. Где pointer-событий нет — обычный click.
+const TAP_EV = window.PointerEvent ? 'pointerdown' : 'click';
+nodes().forEach((n, i) => n.addEventListener(TAP_EV, (ev) => {
+  if (TAP_EV === 'pointerdown') ev.preventDefault();
+  tapChannel(i);
+}));
 document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => {
   document.querySelectorAll('.tab').forEach((x) => x.classList.remove('on'));
   document.querySelectorAll('.view').forEach((x) => x.classList.remove('on'));
@@ -564,7 +617,7 @@ document.querySelectorAll('[data-boost]').forEach((b) => b.addEventListener('cli
   if (kind === 'reroll' && S.failCh >= 0) S.failCh = (S.failCh + 1) % chCount();
   if (kind === 'auto') S.autoLeftSec = (S.autoLeftSec || 0) + 30;
   S.adViews++; if (S.adViews >= 5) markAch('ads5');
-  toast(AD_CFG.adsgramBlockId ? 'ролик просмотрен' : 'ролик просмотрен (демо)');
+  toast('ролик просмотрен');
   save(); render();
 }));
 $('offlineBtn').addEventListener('click', () => {
@@ -606,15 +659,26 @@ $('dailyBtn').addEventListener('click', () => {
 let exBusy = false;
 $('exBtn').addEventListener('click', async () => {
   if (!ACCOUNT_UID) return toast('обмен минут работает в Telegram или в приложении Гатика');
+  if (!ADS_AVAILABLE) return toast('обмен за ролик доступен в Telegram');
   if (S.tokens < 500) return toast('нужно 500 токенов');
   if (S.gameLeft !== null && S.gameLeft <= 0) return toast('дневной лимит 30 мин исчерпан');
   if (exBusy) return;
   exBusy = true;
   let done = 0, totalMin = 0, stopMsg = '';
   while (S.tokens >= 500 && (S.gameLeft === null || S.gameLeft > 0)) {
+    // Каждый обмен — только за досмотренный ролик. Нет ролика — нет минут.
+    try {
+      await showAd();
+    } catch (e) {
+      stopMsg = e.message || 'ролик не показан';
+      break;
+    }
     const tx = 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
     try {
-      const res = await apiPost('/v1/bonus/game', TG_INIT ? { initData: TG_INIT, tx } : { uid: ACCOUNT_UID, tx });
+      const body = TG_INIT ? { initData: TG_INIT, tx } : { uid: ACCOUNT_UID, tx };
+      // Telegram со startapp: подпись проверяется на сервере, минуты идут на счёт устройства.
+      if (TG_INIT && DEVICE_UID) body.uid = DEVICE_UID;
+      const res = await apiPost('/v1/bonus/game', body);
       if (res.granted) {
         const m = res.minutes || GAME_MIN;
         S.tokens -= 500; S.minsToday += m; totalMin += m; done++;
