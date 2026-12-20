@@ -638,6 +638,10 @@ $('exBtn').addEventListener('click', async () => {
       if (res.granted) {
         const m = res.minutes || GAME_MIN;
         S.tokens -= exCost(); S.firstExchange = true; S.minsToday += m; totalMin += m; done++;
+        // Обмен только что прошёл через сервер — значит связь есть. Разрешаем
+        // пуш профиля сразу (иначе списание токенов не сохранялось, если первый
+        // pull не отработал и synced остался false).
+        synced = true;
         if (typeof res.remainingMin === 'number') S.serverMin = res.remainingMin;
         if (typeof res.gameLeftToday === 'number') S.gameLeft = res.gameLeftToday;
         if (S.minsToday >= 10) markAch('m10');
@@ -666,6 +670,7 @@ $('exBtn').addEventListener('click', async () => {
   exBusy = false;
   if (done > 0) { float('+' + totalMin + ' мин'); toast('+' + totalMin + ' премиум-минут'); }
   else if (stopMsg) toast(stopMsg);
+  pushAt = 0; // списание токенов уходит на сервер немедленно, без задержки
   save(); render();
 });
 function markAch(id) { const a = S.ach.find((x) => x.id === id); if (a && !a.got) { a.got = true; toast('достижение: ' + a.n); } }
