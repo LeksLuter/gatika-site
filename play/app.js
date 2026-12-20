@@ -334,7 +334,9 @@ function addXp(n) {
 }
 // Число открытых каналов: сначала два, остальные покупаются «Открыть канал».
 function chCount() { return Math.min(6, 2 + S.up.channel); }
-function offlineMaxMin() { return 90 + S.up.offline * 60; }
+// Потолок копилки растёт с 90 до 360 мин (6 ч) за 20 уровней: дольше 6 ч не
+// копится — иначе игрок копит бесконечно и не возвращается смотреть рекламу.
+function offlineMaxMin() { return Math.round(90 + 270 * (S.up.offline || 0) / 20); }
 // Ставка офлайн-дохода: базовая 6 ток/мин, +3 за каждый уровень прокачки копилки.
 function offlineRate() { return 6 + (S.up.offline || 0) * 3; }
 function failWindowMs() { return 5000 + Math.min(15, S.up.speed || 0) * 1000; }
