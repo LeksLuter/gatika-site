@@ -117,9 +117,9 @@ function freshState() {
   };
 }
 const S = freshState();
-const GAME_PER_DAY = 6, GAME_MIN = 5; // 6 обменов по 5 мин = 30 мин в день
+let GAME_PER_DAY = 6, GAME_MIN = 5; // 6 обменов по 5 мин = 30 мин в день (переопределяет /v1/config)
 // Стоимость обмена: первый обмен новичку дешевле (быстрый первый успех), дальше 500.
-const FIRST_EXCHANGE_COST = 300, EXCHANGE_COST = 500;
+const FIRST_EXCHANGE_COST = 300; let EXCHANGE_COST = 500;
 function exCost() { return S.firstExchange ? EXCHANGE_COST : FIRST_EXCHANGE_COST; }
 // Адреса API: основной сервер шлюза и резервный воркер.
 const API_HOSTS = ['https://api.gatika.ru:8443', 'https://gatika-access.goldklonleks.workers.dev'];
@@ -146,6 +146,19 @@ async function apiPost(path, body) {
     } catch (e) { lastErr = e; }
   }
   throw lastErr || new Error('network');
+}
+// Конфиг игры с сервера: курс/потолок/лимит обменов — меняется без релиза. Если
+// сервер не ответил, остаются значения по умолчанию (текущее поведение).
+async function loadConfig() {
+  try {
+    const c = await apiGet('/v1/config');
+    if (c && typeof c === 'object') {
+      if (c.exchangeCost > 0) EXCHANGE_COST = c.exchangeCost | 0;
+      if (c.exchangeMin > 0) GAME_MIN = c.exchangeMin | 0;
+      if (c.gamePerDay > 0) GAME_PER_DAY = c.gamePerDay | 0;
+      render();
+    }
+  } catch (e) {}
 }
 // Состояние минут с сервера: остаток в Гатике и сколько обменов осталось сегодня.
 async function refreshFromServer() {
@@ -679,5 +692,6 @@ document.addEventListener('visibilitychange', save);
 render();
 refreshFromServer();
 pullProfile(true);
+loadConfig();
 // Лёгкий опрос: чужие изменения (с другого устройства) прилетают за ~2–3 сек.
 setInterval(() => { if (synced) pullProfile(false); }, 2500);
