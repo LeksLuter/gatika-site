@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Гатика · Игры</title>
+<style>
+  :root{--violet:#8b5cf6;--pink:#ff4d9d;--cyan:#22d3ee;--gold:#ffc53d;--txt:#f6f3ff;--dim:#b6abd8;--card:rgba(255,255,255,.07);--line:rgba(255,255,255,.14)}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;min-height:100%}
+  body{color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+    background:linear-gradient(160deg,#160634,#260a44 45%,#0a2140);min-height:100vh}
+  body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none;
+    background:radial-gradient(38vmax 38vmax at 18% 10%,rgba(255,77,157,.35),transparent 60%),
+      radial-gradient(40vmax 40vmax at 82% 18%,rgba(34,211,238,.3),transparent 60%),
+      radial-gradient(46vmax 46vmax at 55% 95%,rgba(139,92,246,.42),transparent 60%);
+    filter:blur(26px)}
+  .wrap{max-width:660px;margin:0 auto;padding:26px 18px 60px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:900;font-size:18px;letter-spacing:.4px}
+  .brand b{width:32px;height:32px;border-radius:11px;display:grid;place-items:center;font-size:17px;
+    background:linear-gradient(135deg,var(--cyan),var(--violet),var(--pink));box-shadow:0 6px 18px rgba(139,92,246,.5)}
+  .sub{color:var(--dim);font-size:13px;margin:8px 0 22px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:520px){.grid{grid-template-columns:1fr}}
+  .g{position:relative;border-radius:22px;padding:18px;min-height:172px;display:flex;flex-direction:column;justify-content:space-between;
+    text-decoration:none;color:var(--txt);border:1px solid var(--line);overflow:hidden;
+    box-shadow:0 14px 40px rgba(0,0,0,.35);transition:transform .12s}
+  .g:active{transform:scale(.98)}
+  .g .em{font-size:40px;line-height:1;filter:drop-shadow(0 6px 14px rgba(0,0,0,.4))}
+  .g .nm{font-size:20px;font-weight:900;margin:6px 0 3px}
+  .g .tg{font-size:12.5px;color:rgba(255,255,255,.85);line-height:1.4}
+  .g .pl{position:absolute;top:16px;right:16px;font-size:11px;font-weight:900;background:rgba(0,0,0,.3);border-radius:9px;padding:5px 10px}
+  .g.volna{background:linear-gradient(150deg,#7c3aed,#ff4d9d 85%)}
+  .g.potok{background:linear-gradient(150deg,#0ea5b7,#7c3aed 85%)}
+  .g.soon{background:rgba(255,255,255,.05);border-style:dashed;justify-content:center;align-items:center;text-align:center;color:var(--dim)}
+  .g.soon .em{filter:grayscale(1);opacity:.5}
+  h2{font-size:11px;letter-spacing:1.6px;color:var(--dim);font-weight:800;text-transform:uppercase;margin:26px 0 12px}
+  .note{color:var(--dim);font-size:12px;line-height:1.5;margin-top:22px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand"><b>~</b> ГАТИКА · ИГРЫ</div>
+  <div class="sub">Играй — и получай премиум-минуты в Гатике. Минуты — только за досмотр роликов.</div>
+
+  <div class="grid">
+    <a class="g volna" href="./volna/">
+      <span class="pl">▶ Играть</span>
+      <div class="em">🌊</div>
+      <div>
+        <div class="nm">Волна</div>
+        <div class="tg">Ловкость: лови зону, копи ПОТОК и срывай ПРИЛИВ ×3.</div>
+      </div>
+    </a>
+    <a class="g potok" href="./potok/">
+      <span class="pl">▶ Играть</span>
+      <div class="em">🎯</div>
+      <div>
+        <div class="nm">Поток</div>
+        <div class="tg">Комбо-каналы, обмен минут, улучшения и офлайн-доход.</div>
+      </div>
+    </a>
+    <div class="g soon">
+      <div class="em">✨</div>
+      <div><div class="nm">Скоро</div><div class="tg">Новая игра</div></div>
+    </div>
+  </div>
+
+  <div class="note">Каталог игр Гатики · новые игры появятся здесь же. Реклама — это доход, игра — повод её смотреть.</div>
+</div>
+</body>
+</html>

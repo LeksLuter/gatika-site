@@ -77,6 +77,15 @@
   .floatx{position:absolute;left:50%;top:-4px;transform:translateX(-50%);font-weight:900;font-size:19px;color:#fff;opacity:0;pointer-events:none;text-shadow:0 0 12px var(--violet)}
   .floatx.on{animation:fl .75s ease-out forwards}
   @keyframes fl{0%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-40px)}}
+  .fbtn{position:relative;width:200px;height:200px;border-radius:50%;margin:20px auto 6px;display:grid;place-items:center;cursor:pointer;border:0;color:#fff;
+    background:radial-gradient(circle at 50% 38%, #a78bfa, #ff4d9d 78%);
+    box-shadow:0 0 0 9px rgba(255,77,157,.12),0 0 46px rgba(139,92,246,.55),inset 0 0 46px rgba(255,255,255,.16);transition:transform .08s}
+  .fbtn:active{transform:scale(.96)}
+  .fbtn .fp{width:118px;height:118px;color:#fff;opacity:.96;animation:fpPulse 2.4s ease-in-out infinite;filter:drop-shadow(0 0 8px rgba(255,255,255,.6))}
+  .fbtn .lbl{position:absolute;bottom:24px;font-weight:900;letter-spacing:2px;font-size:15px}
+  .fbtn.live{background:radial-gradient(circle at 50% 38%, #67e8f9, #8b5cf6 80%);animation:livePulse .9s ease-in-out infinite}
+  @keyframes fpPulse{0%,100%{transform:scale(1);opacity:.8}50%{transform:scale(1.06);opacity:1}}
+  @keyframes livePulse{0%,100%{box-shadow:0 0 0 9px rgba(34,211,238,.16),0 0 40px rgba(34,211,238,.5)}50%{box-shadow:0 0 0 16px rgba(34,211,238,.06),0 0 64px rgba(34,211,238,.85)}}
   .hint{text-align:center;font-size:12px;color:var(--dim);margin-top:8px;min-height:16px}
   .res{text-align:center;padding:6px}
   .res .big{font-size:50px;font-weight:900;line-height:1;background:linear-gradient(90deg,var(--cyan),var(--pink));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
@@ -125,6 +134,12 @@
     background:linear-gradient(90deg,var(--gold),var(--pink),var(--cyan));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;opacity:0;filter:drop-shadow(0 0 24px rgba(255,197,61,.8))}
   .surgeBanner.on{animation:surgeIn .9s ease forwards}
   @keyframes surgeIn{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}30%{opacity:1;transform:translate(-50%,-50%) scale(1.1)}70%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.2)}}
+  .brow{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.07);font-weight:700}
+  .brow:last-child{border-bottom:0}
+  .brow.me{color:var(--gold)}
+  .brow .rk{width:26px;color:var(--dim);font-weight:900}
+  .task .t{font-weight:800;font-size:13.5px}.task .s{font-size:11px;color:var(--dim)}
+  .task button{width:auto;min-width:84px;padding:8px 12px;font-size:12px}
 </style>
 </head>
 <body>
@@ -157,9 +172,11 @@
         <div class="marker" id="marker" style="left:0"></div>
         <div class="floatx" id="floatx"></div><div class="flash" id="flash"></div>
       </div>
-      <button class="btn" id="actBtn">НАЧАТЬ ЗАБЕГ</button>
       <div class="hint" id="hint">копи ПОТОК точными попаданиями — откроется ПРИЛИВ</div>
     </div>
+    <button class="fbtn" id="actBtn" aria-label="старт/стоп">
+      <svg class="fp" viewBox="0 0 24 24" width="120" height="120" fill="currentColor"><path d="M17.81 4.47c-.08 0-.16-.02-.23-.06C15.66 3.42 14 3 12.01 3c-1.98 0-3.86.47-5.57 1.41-.24.13-.54.04-.68-.2-.13-.24-.04-.55.2-.68C7.82 2.52 9.86 2 12.01 2c2.13 0 3.99.47 6.03 1.52.25.13.34.43.21.67-.09.18-.26.28-.44.28zM3.5 9.72c-.1 0-.2-.03-.29-.09-.23-.16-.28-.47-.12-.7.99-1.4 2.25-2.5 3.75-3.27C9.98 4.04 14 4.03 17.15 5.65c1.5.77 2.76 1.86 3.75 3.25.16.22.11.54-.12.7-.23.16-.54.11-.7-.12-.9-1.26-2.04-2.25-3.39-2.94-2.87-1.47-6.54-1.47-9.4.01-1.36.7-2.5 1.7-3.4 2.96-.08.14-.23.21-.39.21zm6.25 12.07c-.13 0-.26-.05-.35-.15-.87-.87-1.34-1.43-2.01-2.64-.69-1.23-1.05-2.73-1.05-4.34 0-2.97 2.54-5.39 5.66-5.39s5.66 2.42 5.66 5.39c0 .28-.22.5-.5.5s-.5-.22-.5-.5c0-2.42-2.09-4.39-4.66-4.39-2.57 0-4.66 1.97-4.66 4.39 0 1.44.32 2.77.93 3.85.64 1.15 1.08 1.64 1.85 2.42.19.2.19.51 0 .71-.11.1-.24.15-.37.15zm7.17-1.85c-1.19 0-2.24-.3-3.1-.89-1.49-1.01-2.38-2.65-2.38-4.39 0-.28.22-.5.5-.5s.5.22.5.5c0 1.41.72 2.74 1.94 3.56.71.48 1.54.71 2.54.71.24 0 .64-.03 1.04-.1.27-.05.53.13.58.41.05.27-.13.53-.41.58-.57.11-1.07.12-1.21.12zM14.91 22c-.04 0-.09-.01-.13-.02-1.59-.44-2.63-1.03-3.72-2.1-1.4-1.39-2.17-3.24-2.17-5.22 0-1.62 1.38-2.94 3.08-2.94 1.7 0 3.08 1.32 3.08 2.94 0 1.07.93 1.94 2.08 1.94s2.08-.87 2.08-1.94c0-3.77-3.25-6.83-7.25-6.83-2.84 0-5.44 1.58-6.61 4.03-.39.81-.59 1.76-.59 2.8 0 .78.07 2.01.67 3.61.1.26-.03.55-.29.64-.26.1-.55-.04-.64-.29-.49-1.31-.73-2.61-.73-3.96 0-1.2.23-2.29.68-3.24 1.33-2.79 4.28-4.6 7.51-4.6 4.55 0 8.25 3.51 8.25 7.83 0 1.62-1.38 2.94-3.08 2.94s-3.08-1.32-3.08-2.94c0-1.07-.93-1.94-2.08-1.94s-2.08.87-2.08 1.94c0 1.71.66 3.31 1.87 4.51.95.94 1.86 1.46 3.27 1.85.27.07.42.35.35.61-.05.23-.25.39-.47.39z"/></svg>
+          </button>
     <div class="card" id="resCard" style="display:none;background:rgba(255,255,255,.05)">
       <div class="res"><div class="s muted">забег завершён</div><div class="big" id="resScore">0</div><div class="s muted" id="resBest">рекорд: 0</div></div>
       <div style="display:flex;gap:8px;margin-top:12px">
@@ -195,11 +212,32 @@
       <div class="row"><div><div style="font-weight:800;font-size:15px">Обмен на минуты</div><div class="s muted">500 ток + ролик = <b style="color:var(--cyan)">5 минут</b></div></div>
       <button class="btn vio" id="exBtn" style="width:auto;white-space:nowrap">Обменять <span class="ad">▶</span></button></div>
     </div>
+    <div class="h">ЗАДАНИЯ ДНЯ</div>
+    <div class="card" id="tasks"></div>
+    <div class="h">ЕЖЕДНЕВНОЕ</div>
+    <div class="card">
+      <div class="row"><div><div style="font-weight:800">🔑 Комбо дня</div><div class="s muted" id="comboSub">забери бонус за ролик — раз в день</div></div>
+      <button class="btn vio" id="comboBtn" style="width:auto;white-space:nowrap">Забрать <span class="ad">▶</span></button></div>
+    </div>
+    <div class="card">
+      <div class="row"><div><div style="font-weight:800">👥 Пригласи друга</div><div class="s muted">друг получает бонус, ты — % с его минут</div></div>
+      <button class="btn ghost" id="refBtn" style="width:auto;white-space:nowrap">Ссылка</button></div>
+    </div>
   </div>
 
+  <div class="view" id="v-rate">
+    <div class="h">РЕЙТИНГ · <span id="seasonLbl">сезон 1</span></div>
+    <div class="card"><div id="board"></div></div>
+    <div class="h">СКВАД</div>
+    <div class="card">
+      <div class="row"><div><div style="font-weight:800" id="squadName">Ты один</div><div class="s muted" id="squadSub">объединяйся — выше в топе, общие бонусы</div></div>
+      <button class="btn blue" id="squadBtn" style="width:auto;white-space:nowrap">Вступить</button></div>
+    </div>
+  </div>
   <div class="tabbar">
     <div class="on" data-tab="game"><span class="ic">🌊</span>Волна</div>
     <div data-tab="up"><span class="ic">⚡</span>Прокачка</div>
+    <div data-tab="rate"><span class="ic">🏆</span>Рейтинг</div>
     <div data-tab="bonus"><span class="ic">🎁</span>Бонусы</div>
   </div>
 </div>
@@ -213,7 +251,7 @@
   const $=id=>document.getElementById(id);
   const NAMES=['Новичок','Оператор','Инженер','Архитектор','Мастер потока','Легенда','Повелитель волн','Ас прилива','Бессмертный'];
   const SAVE='volna-surge-v1';
-  const def={tokens:150,minutes:24,level:1,xp:0,best:0,streak:1,chestDay:'',prest:0,energy:5,energyTs:0,
+  const def={tokens:150,minutes:24,level:1,xp:0,best:0,streak:1,chestDay:'',prest:0,energy:5,energyTs:0,squad:'',adCount:0,runs:0,exch:0,taskDone:{},comboDay:'',
              up:{zone:0,speed:0,mult:0,shield:0}};
   let S=Object.assign({},def,JSON.parse(localStorage.getItem(SAVE)||'{}'));
   S.up=Object.assign({},def.up,S.up||{});
@@ -236,7 +274,7 @@
   function playAd(){return new Promise(res=>{const ov=$('adOv');ov.classList.add('on');let pct=0,part=0;$('adState').textContent='Загрузка ролика…';$('adSeg').querySelectorAll('i').forEach(i=>i.classList.remove('on'));
     const t=setInterval(()=>{pct=Math.min(100,pct+5);const np=Math.min(3,Math.floor(pct/34)+1);if(np!==part){part=np;$('adSeg').querySelectorAll('i').forEach((i,k)=>i.classList.toggle('on',k<part));$('adState').textContent='Ролик '+part+'/3';}
       $('adBar').textContent='Реклама '+pct+'%';$('adTime').textContent=Math.max(0,Math.ceil((100-pct)/20))+' с';
-      if(pct>=100){clearInterval(t);$('adState').textContent='Готово';$('adBar').textContent='Реклама засчитана';setTimeout(()=>{ov.classList.remove('on');res();},420);}},55);});}
+      if(pct>=100){clearInterval(t);$('adState').textContent='Готово';$('adBar').textContent='Реклама засчитана';setTimeout(()=>{ov.classList.remove('on');S.adCount=(S.adCount||0)+1;save();res();},420);}},55);});}
   let rwT=0;
   function reward(t,s,ic){$('rwIc').textContent=ic||'✓';$('rwT').textContent=t;$('rwS').textContent=s||'';$('rw').classList.add('on');clearTimeout(rwT);rwT=setTimeout(()=>$('rw').classList.remove('on'),5200);}
   $('rwOk').onclick=()=>{clearTimeout(rwT);$('rw').classList.remove('on');};
@@ -268,11 +306,12 @@
   let rune=null,raf=0,last=0,surgeTimer=0;
   const up=()=>({zoneW:22+S.up.zone*2.2, speed:78+S.up.speed*20, mult:(1+S.up.mult*0.15)*(1+S.prest*0.5)});
   function pickType(w){ if(w===WAVES) return WAVE_TYPES[0]; return WAVE_TYPES[(w-1+Math.floor(Math.random()*4))%4]; }
+  function setAct(st){const b=$('actBtn');if(!b)return;b.style.display='grid';if(st==='stop'){b.classList.add('live');}else{b.classList.remove('live');}}
   function startRun(){
     if(S.energy<=0){openTab('bonus');return reward('Нет энергии','Восстанови энергию (или +1 за ролик)','⚡');}
     S.energy--; save(); paint();
     rune={wave:1,round:1,score:0,combo:1,hits:0,tries:0,pos:0,dir:1,active:true,zoneC:50,zoneC2:50,zw:22,flow:0,surge:0,type:pickType(1),surgeCount:0};
-    $('resCard').style.display='none';$('actBtn').style.display='block';$('actBtn').textContent='СТОП — в зону!';$('actBtn').onclick=stopRound;
+    $('resCard').style.display='none';setAct('stop');
     layoutZone();newRound();loopStart();$('hint').textContent='копи ПОТОК — откроется ПРИЛИВ';
   }
   function newRound(){
@@ -305,6 +344,8 @@
   }
   function loopStart(){if(!raf){last=0;raf=requestAnimationFrame(loop);}}
   function loopStop(){if(raf){cancelAnimationFrame(raf);raf=0;}}
+  function flash(type){const f=$('flash');if(!f)return;f.className='flash '+(type||'');f.classList.add('on');setTimeout(function(){f.classList.remove('on');},90);}
+  function floatx(txt){const f=$('floatx');if(!f)return;f.textContent=txt;f.classList.remove('on');void f.offsetWidth;f.classList.add('on');}
   function stopRound(){
     if(!rune||!rune.active)return;
     const w=rune.zw;
@@ -358,13 +399,13 @@
   $('takeBtn').onclick=()=>grantRun(1);
   $('x2Btn').onclick=async()=>{$('x2Btn').disabled=true;await playAd();grantRun(2);$('x2Btn').disabled=false;};
   function grantRun(mult){
-    const got=Math.round(rune.score*mult);S.tokens+=got;if(rune.score>S.best)S.best=rune.score;save();paint();
+    const got=Math.round(rune.score*mult);S.runs=(S.runs||0)+1;S.tokens+=got;if(rune.score>S.best)S.best=rune.score;save();paint();
     reward(mult>1?'Забег ×2':'Забег забран','+'+fmt(got)+' токенов · приливов: '+rune.surgeCount,mult>1?'⚡':'🌊');
-    $('resCard').style.display='none';$('actBtn').style.display='block';$('actBtn').textContent='НАЧАТЬ ЗАБЕГ';$('actBtn').onclick=startRun;
+    $('resCard').style.display='none';setAct('start');
     $('score').textContent='0';$('comboLbl').textContent='×1';$('comboLbl').classList.remove('hot');$('accLbl').textContent='точность —';updateFlow();
     rune=null;marker.style.left='0%';$('hint').textContent='копи ПОТОК — откроется ПРИЛИВ';document.documentElement.style.setProperty('--intensity',0);
   }
-  $('actBtn').onclick=startRun;
+  $('actBtn').addEventListener('click',function(){ try{ if(rune&&rune.active) stopRound(); else startRun(); }catch(e){ try{$('hint').textContent='ERR: '+(e&&e.message||e);}catch(_){} } });
 
   // ---- confetti ----
   function confetti(n){const cols=['#22d3ee','#8b5cf6','#ff4d9d','#ffc53d','#7ef0ff'];for(let i=0;i<(n||8);i++){const c=document.createElement('div');c.className='cf';c.style.left=(innerWidth/2+(Math.random()*180-90))+'px';c.style.top=(innerHeight*0.42)+'px';c.style.background=cols[i%cols.length];c.style.setProperty('--dx',(Math.random()*240-120)+'px');c.style.setProperty('--dy',(Math.random()*-240-60)+'px');document.body.appendChild(c);setTimeout(()=>c.remove(),860);}}
@@ -393,16 +434,16 @@
     const m=1+Math.min(6,S.streak)*0.5;const pool=[{t:'+'+(300*m|0)+' ток',f:()=>S.tokens+=300*m|0},{t:'+'+(150*m|0)+' ток',f:()=>S.tokens+=150*m|0},{t:'+10 мин',f:()=>S.minutes+=10},{t:'+1 щит',f:()=>S.up.shield=(S.up.shield||0)+1}];
     const r=pool[Math.floor(Math.random()*pool.length)];S.tokens+=100;r.f();if(S.streak<7)S.streak++;S.chestDay=today();save();paint();paintStreak();reward('Сундук открыт!','+100 ток · '+r.t,'🎁');};
   $('enBtn').onclick=async()=>{if(S.energy>=ENERGY_MAX){paint();return;}$('enBtn').disabled=true;await playAd();S.energy=Math.min(ENERGY_MAX,S.energy+1);save();paint();$('enBtn').disabled=false;reward('+1 энергия','Забег доступен','⚡');};
-  $('exBtn').onclick=async()=>{if(S.tokens<500)return reward('Не хватает','500 токенов — набей в «Волне»','⚠️');$('exBtn').disabled=true;await playAd();S.tokens-=500;S.minutes+=5;save();paint();$('exBtn').disabled=false;reward('Обмен подтверждён','+5 премиум-минут в Гатику','🎉');};
+  $('exBtn').onclick=async()=>{if(S.tokens<500)return reward('Не хватает','500 токенов — набей в «Волне»','⚠️');$('exBtn').disabled=true;await playAd();S.tokens-=500;S.minutes+=5;S.exch=(S.exch||0)+1;save();paint();$('exBtn').disabled=false;reward('Обмен подтверждён','+5 премиум-минут в Гатику','🎉');};
 
   // ---- tabs ----
-  function openTab(name){document.querySelectorAll('.tabbar div').forEach(x=>x.classList.toggle('on',x.dataset.tab===name));document.querySelectorAll('.view').forEach(x=>x.classList.remove('on'));$('v-'+name).classList.add('on');if(name==='up')renderShop();if(name==='bonus')paintStreak();}
+  function openTab(name){document.querySelectorAll('.tabbar div').forEach(x=>x.classList.toggle('on',x.dataset.tab===name));document.querySelectorAll('.view').forEach(x=>x.classList.remove('on'));$('v-'+name).classList.add('on');if(name==='up')renderShop();if(name==='rate')renderBoard();if(name==='bonus'){paintStreak();renderTasks();}}
   document.querySelectorAll('.tabbar div').forEach(t=>t.onclick=()=>openTab(t.dataset.tab));
 
   // ---- init ----
-  paint();renderShop();paintStreak();updateFlow();
+  paint();renderShop();paintStreak();updateFlow();initRate();renderBoard();initBonusExtra();renderTasks();
   if((location.search||'').indexOf('surge=1')>=0){ try{ startRun(); setTimeout(function(){ if(rune){ rune.score=4280; rune.combo=12; rune.flow=100; document.getElementById('score').textContent=rune.score; document.getElementById('comboLbl').textContent='×12'; document.getElementById('comboLbl').classList.add('hot'); updateFlow(); triggerSurge(); } }, 450); }catch(e){} }
-  (function(){var h=(location.hash||'').replace('#','');if(h==='up'||h==='bonus')openTab(h);})();
+  (function(){function hh(){var h=(location.hash||'').replace('#','');if(['game','up','rate','bonus'].indexOf(h)>=0)openTab(h);}window.addEventListener('hashchange',hh);})();
 })();
 </script>
 </body>

@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Гатика · Поток</title>
+<meta name="description" content="Гатика · Поток — игра, в которой токены меняют на премиум-минуты Гатики.">
+<link rel="icon" type="image/png" href="/assets/icon.png">
+<link rel="apple-touch-icon" href="/assets/icon.png">
+<!-- SDK Telegram Mini App: разворачивает окно на весь экран и даёт данные пользователя -->
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="config.js"></script>
+<style>
+  :root{--bg:#07100C;--panel:#0D1A14;--line:#1C3A2B;--accent:#35E07D;--dim:#7FA695;
+        --warn:#D8A657;--danger:#E0555F;--ink:#EAF6EE;--violet:#C7B0FF;--violetb:#2B2145}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{min-height:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:'Segoe UI',system-ui,sans-serif;
+       display:flex;justify-content:center;padding:12px 12px calc(16px + env(safe-area-inset-bottom))}
+  .phone{width:420px;max-width:100%;border:1px solid var(--line);border-radius:26px;
+         padding:14px 14px 18px;box-shadow:0 24px 60px rgba(0,0,0,.55);position:relative;
+         overflow:hidden;align-self:flex-start}
+  /* В Telegram (и на узком экране) рамка не нужна: страница занимает весь экран */
+  .tg .phone,body.tg .phone{border:0;border-radius:0;box-shadow:none;padding:10px 12px 18px;width:100%}
+  body.tg{padding:0;padding-top:env(safe-area-inset-top)}
+  @media (max-width:480px){.phone{border:0;border-radius:0;box-shadow:none;width:100%}}
+  .top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px}
+  .brand{font-size:15px;font-weight:800;letter-spacing:.6px}
+  .sub{font-size:10.5px;color:var(--dim);margin-top:2px}
+  .balance{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 10px;
+           font-weight:800;font-size:15px;color:var(--accent);white-space:nowrap}
+  .balance small{color:var(--dim);font-weight:600;font-size:10px;margin-left:4px}
+  .minutes{display:flex;justify-content:space-between;align-items:center;
+           background:linear-gradient(180deg,#14301F,#0D1A14);border:1px solid #2A5B41;border-radius:12px;
+           padding:8px 10px;font-size:11.5px;color:var(--dim);margin-bottom:10px}
+  .minutes b{color:var(--accent);font-size:13px}
+  .stage{position:relative;height:300px;margin:0 auto 6px}
+  .ring{position:absolute;left:50%;top:50%;width:262px;height:262px;margin:-131px 0 0 -131px;
+        border:1px dashed #1F4030;border-radius:50%}
+  .ring2{position:absolute;left:50%;top:50%;width:150px;height:150px;margin:-75px 0 0 -75px;
+         border:1px solid #163023;border-radius:50%;transition:box-shadow .3s}
+  .node{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px;border-radius:18px;
+        display:grid;place-items:center;font-weight:800;font-size:12px;cursor:pointer;user-select:none;
+        touch-action:manipulation;
+        background:var(--panel);border:2px solid var(--line);color:var(--dim);transition:filter .08s,background .2s}
+  /* Нажатие не двигает канал: иначе палец отпускает уже другую точку и тап теряется. */
+  .node:active{filter:brightness(1.35)}
+  .node .lbl{font-size:9px;font-weight:700;opacity:.8;margin-top:-2px}
+  .node.on{background:#123A24;border-color:#245C3A;color:var(--accent);box-shadow:0 0 18px rgba(53,224,125,.25)}
+  .node.front{background:#14301F;border-color:var(--accent);color:var(--accent)}
+  .node.hot{background:#3A1F23;border-color:#6B2F36;color:var(--danger);animation:pulse 1s ease-in-out infinite}
+  .node.done{opacity:.45}
+  @keyframes pulse{50%{filter:brightness(1.5)}}
+  .n1{transform:rotate(0deg) translate(131px) rotate(0deg)} .n2{transform:rotate(60deg) translate(131px) rotate(-60deg)}
+  .n3{transform:rotate(120deg) translate(131px) rotate(-120deg)} .n4{transform:rotate(180deg) translate(131px) rotate(-180deg)}
+  .n5{transform:rotate(240deg) translate(131px) rotate(-240deg)} .n6{transform:rotate(300deg) translate(131px) rotate(-300deg)}
+  .combo{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none}
+  .combo b{display:block;font-size:30px;line-height:1;color:var(--accent)}
+  .combo span{font-size:9.5px;color:var(--dim);letter-spacing:1px}
+  .combo em{display:block;font-style:normal;font-size:10px;color:var(--warn);margin-top:3px;min-height:12px}
+  .float{position:absolute;left:50%;top:42%;transform:translateX(-50%);font-size:26px;font-weight:800;
+         color:var(--accent);pointer-events:none;animation:up 1s ease-out forwards;text-shadow:0 2px 0 #03110A}
+  @keyframes up{0%{opacity:0;transform:translate(-50%,8px) scale(.7)}20%{opacity:1;transform:translate(-50%,0) scale(1.05)}
+                100%{opacity:0;transform:translate(-50%,-70px) scale(1)}}
+  .bar{height:7px;background:#0A1712;border:1px solid var(--line);border-radius:99px;overflow:hidden;margin:2px 0 10px}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,#1F7A4A,var(--accent));transition:width .4s}
+  .cap{display:flex;justify-content:space-between;font-size:10px;color:var(--dim);margin-bottom:3px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:8px}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .row+.row{margin-top:8px;padding-top:8px;border-top:1px dashed #163023}
+  .t{font-size:12px;font-weight:700}.s{font-size:10px;color:var(--dim);margin-top:1px}
+  .btn{border-radius:10px;padding:7px 11px;font:inherit;font-size:11px;font-weight:800;cursor:pointer;
+       background:#14301F;color:var(--accent);border:1px solid #2A5B41;white-space:nowrap}
+  .btn:active{transform:scale(.96)}
+  .btn.ad{background:var(--violetb);color:var(--violet);border-color:#4B3A7A}
+  .btn.hot{background:#3A2A55;border-color:#6B4FA8;color:#E5D8FF;box-shadow:0 0 0 1px #6B4FA8,0 0 14px rgba(140,110,220,.55);animation:pulse 1.2s ease-in-out infinite}
+  .btn.gold{background:#2E2411;color:var(--warn);border-color:#5A4722}
+  .btn.off{opacity:.45;pointer-events:none}
+  #exBtn.off{pointer-events:auto;cursor:not-allowed}
+  .btn.wait{opacity:.6;pointer-events:none}
+  .tag{display:inline-block;font-size:9px;font-weight:800;border-radius:6px;padding:1px 5px;background:var(--violetb);
+       color:var(--violet);margin-left:4px;vertical-align:1px}
+  .tag.g{background:#2E2411;color:var(--warn)}
+  .convert{background:linear-gradient(180deg,#14301F,#0D1A14);border:1px solid #2A5B41;border-radius:14px;padding:10px}
+  .tabbar{display:flex;gap:4px;margin:10px 0 6px}
+  .tab{flex:1;text-align:center;font-size:10.5px;font-weight:800;padding:6px 2px;border-radius:9px;
+       color:var(--dim);cursor:pointer;border:1px solid transparent}
+  .tab.on{color:var(--accent);background:#0F2418;border-color:#2A5B41}
+  .view{display:none}.view.on{display:block}
+  .ach{display:flex;gap:8px;align-items:center;margin-top:7px}
+  .ach .dot{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:#0F2418;
+            border:1px solid #2A5B41;font-size:16px;flex:none}
+  .ach.locked .dot{background:#0A1712;border-color:var(--line);filter:grayscale(1);opacity:.55}
+  .ach .nm{font-size:11.5px;font-weight:700}.ach .ds{font-size:9.5px;color:var(--dim)}
+  .legend{font-size:9.5px;color:var(--dim);line-height:1.45;margin-top:8px}
+  .toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);
+         background:#14301F;border:1px solid #2A5B41;border-radius:12px;padding:8px 14px;font-size:11.5px;opacity:0;
+         transition:.25s;pointer-events:none;white-space:nowrap;z-index:20;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
+  .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+  /* Попап подтверждения после досмотренного ролика: видно, что показ засчитан. */
+  .rw-modal{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(3,6,10,.66);backdrop-filter:blur(2px);padding:20px}
+  .rw-modal.on{display:flex}
+  .rw-card{width:min(88vw,340px);background:#141a23;border:1px solid #2a3442;border-radius:18px;padding:24px 20px 18px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.55);animation:rwpop .18s ease}
+  .rw-ic{width:66px;height:66px;margin:0 auto 12px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:34px;line-height:1;background:rgba(53,224,125,.15);color:#35e07d}
+  .rw-title{font-size:18px;font-weight:800;color:#eef3f9;margin-bottom:6px}
+  .rw-sub{font-size:14px;color:#9fb0c4;line-height:1.45;margin-bottom:18px}
+  .rw-ok{width:100%;padding:13px;border:0;border-radius:12px;background:#2f7bff;color:#fff;font-weight:800;font-size:15px;cursor:pointer}
+  @keyframes rwpop{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:scale(1)}}
+  .lvl{display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--dim);margin-bottom:8px}
+  .lvl .b{flex:1;height:6px;background:#0A1712;border:1px solid var(--line);border-radius:99px;overflow:hidden}
+  .lvl .b i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+  .reset{color:var(--danger);cursor:pointer;margin-left:8px}
+</style>
+</head>
+<body>
+<div class="phone" id="phone">
+  <div class="top">
+    <div><div class="brand">ГАТИКА · ПОТОК</div><div class="sub">жми каналы и меняй токены на минуты</div></div>
+    <div class="balance"><span id="tokens">0</span> <small>токенов</small></div>
+  </div>
+
+  <div class="lvl"><span id="lvName">Новичок</span><span class="b"><i id="lvBar"></i></span><span id="lvTxt">ур. 1</span></div>
+
+  <div class="minutes">
+    <span>Премиум-минуты</span>
+    <span><b id="minLeft">0 мин</b> · <span id="minSub">обменяй токены</span></span>
+  </div>
+
+  <div class="tabbar" id="tabbar">
+    <div class="tab on" data-v="play">Игра</div>
+    <div class="tab" data-v="shop">Улучшения</div>
+    <div class="tab" data-v="quest">Задания</div>
+    <div class="tab" data-v="ach">Достижения</div>
+  </div>
+
+  <!-- ==== ИГРА ==== -->
+  <div class="view on" id="v-play">
+    <div class="stage" id="stage">
+      <div class="ring"></div><div class="ring2" id="ring2"></div>
+      <div class="node n1" data-ch="0">1<span class="lbl">прямой</span></div>
+      <div class="node n2" data-ch="1">2<span class="lbl">обход</span></div>
+      <div class="node n3" data-ch="2">3<span class="lbl">туннель</span></div>
+      <div class="node n4" data-ch="3">4<span class="lbl">релей</span></div>
+      <div class="node n5" data-ch="4">5<span class="lbl">запас</span></div>
+      <div class="node n6" data-ch="5">6<span class="lbl">резерв</span></div>
+      <div class="combo"><b id="combo">×1</b><span>ЦЕПОЧКА</span><em id="hint">тапай разные каналы</em></div>
+      <div id="floats"></div>
+    </div>
+    <div class="cap"><span id="tickLabel">до события</span><span id="tick">00:10</span></div>
+    <div class="bar"><i id="tickBar" style="width:100%"></i></div>
+
+    <div class="card">
+      <div class="row">
+        <div><div class="t">Офлайн-доход</div><div class="s" id="offlineSub">+0 ток · копилось 0 мин</div></div>
+        <button class="btn" id="offlineBtn">Забрать</button>
+      </div>
+      <div class="row">
+        <div><div class="t">×2 токенов<span class="tag">ролик</span></div><div class="s" id="x2Sub">на 10 мин · 2 из 2 сегодня</div></div>
+        <button class="btn ad" data-boost="x2">Смотреть</button>
+      </div>
+      <div class="row">
+        <div><div class="t">Щит на один сбой<span class="tag">ролик</span></div><div class="s" id="shieldSub">не потерять цепочку</div></div>
+        <button class="btn ad" data-boost="shield">Смотреть</button>
+      </div>
+      <div class="row">
+        <div><div class="t">Переброс сбоя<span class="tag">ролик</span></div><div class="s">смена проблемного канала</div></div>
+        <button class="btn ad" data-boost="reroll">Смотреть</button>
+      </div>
+      <div class="row">
+        <div><div class="t">Продлить авто<span class="tag">ролик</span></div><div class="s" id="autoSub">нужен авто-кликер</div></div>
+        <button class="btn ad" data-boost="auto" id="autoAdBtn">Смотреть</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==== УЛУЧШЕНИЯ ==== -->
+  <div class="view" id="v-shop">
+    <div class="card">
+      <div class="row"><div><div class="t">Ускоритель потока</div><div class="s" id="u1Sub">+1 с к гашению сбоя · ур. 0</div></div>
+        <button class="btn gold" data-up="speed" id="u1Btn">120</button></div>
+      <div class="row"><div><div class="t">Открыть канал</div><div class="s" id="u2Sub">новый канал для чередования · ур. 0</div></div>
+        <button class="btn gold" data-up="channel" id="u2Btn">200</button></div>
+      <div class="row"><div><div class="t">Прокачка офлайн-дохода</div><div class="s" id="u3Sub">+6 ток/мин · копилка 90 мин</div></div>
+        <button class="btn gold" data-up="offline" id="u3Btn">400</button></div>
+      <div class="row"><div><div class="t">Терпение фильтра</div><div class="s" id="u4Sub">штраф за повтор 40%</div></div>
+        <button class="btn gold" data-up="tolerance" id="u4Btn">300</button></div>
+      <div class="row"><div><div class="t">Авто-кликер</div><div class="s" id="u5Sub">10 + 8·ур. с · ур. 0</div></div>
+        <button class="btn gold" data-up="auto" id="u5Btn">600</button></div>
+    </div>
+    <div class="legend">Улучшения тратят токены. Начинай с двух каналов: «Открыть канал» добавляет третий, четвёртый и т. д.
+      Авто-кликер работает только на открытой игре, пока есть запас секунд.</div>
+  </div>
+
+  <!-- ==== ЗАДАНИЯ ==== -->
+  <div class="view" id="v-quest">
+    <div class="card" id="missions"></div>
+    <div class="card">
+      <div class="row"><div><div class="t">Ежедневная прокрутка</div><div class="s" id="spinSub">1 бесплатная · 0 за ролик</div></div>
+        <button class="btn" id="spinBtn">Крутить</button></div>
+      <div class="row"><div><div class="t">Серия дней</div><div class="s" id="streakSub">1 день</div></div>
+        <button class="btn gold" id="dailyBtn">Бонус дня</button></div>
+      <div class="row"><div><div class="t">Недельная цель</div><div class="s" id="weekSub">0 / 10 роликов · +1000 ток</div></div>
+        <button class="btn" id="weekBtn">Забрать</button></div>
+    </div>
+  </div>
+
+  <!-- ==== ДОСТИЖЕНИЯ ==== -->
+  <div class="view" id="v-ach">
+    <div class="card" id="achList"></div>
+  </div>
+
+  <div class="convert" style="margin-top:8px">
+    <div class="row">
+      <div><div class="t">Обмен на минуты</div><div class="s" id="exSub">500 ток + ролик = 5 мин · сегодня 0 из 30 мин</div></div>
+      <button class="btn" id="exBtn">Обменять</button>
+    </div>
+    <div class="row" id="tgRow" style="display:none">
+      <div><div class="t">Ролики в Telegram</div><div class="s">Открой игру в Telegram — минуты придут на этот счёт</div></div>
+      <a class="btn ad" id="tgLink" style="text-decoration:none" rel="noopener">Открыть</a>
+    </div>
+  </div>
+
+  <div class="legend">Повтор по одному каналу режет награду («фильтр учится») и может вызвать <b>сбой</b>.
+    Чередование каналов растит цепочку. Минуты обмениваются через сервер и начисляются в Гатику:
+    в Telegram — на твой ID, в приложении — на счёт устройства.
+    <span id="resetLink" class="reset" style="display:none">сброс игры</span></div>
+
+  <div class="toast" id="toast"></div>
+  <div class="rw-modal" id="rwModal">
+    <div class="rw-card">
+      <div class="rw-ic" id="rwIc">✓</div>
+      <div class="rw-title" id="rwTitle">Ролик засчитан</div>
+      <div class="rw-sub" id="rwSub"></div>
+      <button class="rw-ok" id="rwOk">Отлично</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// Загрузчик логики. Свежий version.json (?t= — мимо кэша) даёт номер сборки,
+// и app.js?v=<build> всегда новый — поэтому обновления долетают даже если сама
+// страница закэширована Telegram. Резерв: если сети нет — берём вшитую сборку.
+(function(){
+  var FALLBACK='1797764964243';
+  function load(v){
+    var s=document.createElement('script');
+    s.src='app.js?v='+(v||FALLBACK);
+    document.body.appendChild(s);
+  }
+  try{
+    fetch('version.json?t='+Date.now(),{cache:'no-store'})
+      .then(function(r){return r.ok?r.json():null;})
+      .then(function(j){load(j&&j.build);})
+      .catch(function(){load();});
+  }catch(e){load();}
+})();
+</script>
+</body>
+</html>
