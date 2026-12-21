@@ -51,7 +51,7 @@
   <img class="gbanner" src="cover.png" alt="GatikaGames">
 
   <div class="grid">
-    <a class="g volna" href="./volna/">
+    <a class="g volna" id="gVolna" href="./volna/">
       <span class="pl">▶ Играть</span>
       <div class="em">🌊</div>
       <div>
@@ -59,7 +59,7 @@
         <div class="tg">Ловкость: лови зону, копи ПОТОК и срывай ПРИЛИВ ×3.</div>
       </div>
     </a>
-    <a class="g potok" href="./potok/">
+    <a class="g potok" id="gPotok" href="./potok/">
       <span class="pl">▶ Играть</span>
       <div class="em">🎯</div>
       <div>
@@ -84,6 +84,12 @@
   if(w&&w.initData) sessionStorage.setItem('gg_tg_init',w.initData);
   var sp=(w&&w.initDataUnsafe&&w.initDataUnsafe.start_param)||'';
   if(sp) sessionStorage.setItem('gg_start',sp);
+  // Каждая игра — ОТДЕЛЬНАЯ мини-аппа бота (иначе initData не доходит до подстраницы).
+  // Открываем игру через t.me/GatikaGames_bot/<игра>?startapp=<ключ устройства>.
+  var startapp=(/^[0-9a-f]{64}$/.test(String(sp).toLowerCase())) ? ('?startapp='+String(sp).toLowerCase()) : '';
+  function link(short){ return 'https://t.me/GatikaGames_bot/'+short+startapp; }
+  if(w){ var gv=document.getElementById('gVolna'); if(gv) gv.href=link('volna');
+         var gp=document.getElementById('gPotok'); if(gp) gp.href=link('potok'); }
 }catch(e){}})();
 </script>
 </body>
