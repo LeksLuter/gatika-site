@@ -458,7 +458,7 @@ function render() {
   }
   const offMin = Math.floor(S.offlineMin || 0);
   $('offlineSub').textContent = '+' + fmt(offMin * offlineRate()) + ' ток · копилось ' + offMin + ' мин из ' + offlineMaxMin();
-  $('x2Sub').textContent = (S.x2Until > Date.now() ? 'активно ещё ' + Math.ceil((S.x2Until - Date.now()) / 1000) + ' с · ' : 'на 10 мин · ') + S.adX2 + ' из 2 сегодня';
+  $('x2Sub').textContent = S.x2Until > Date.now() ? 'активно ещё ' + Math.ceil((S.x2Until - Date.now()) / 1000) + ' с' : 'на 10 мин · без ограничений';
   $('shieldSub').textContent = S.shield ? 'щит заряжен' : 'не потерять цепочку';
   $('autoSub').textContent = S.up.auto > 0 ? 'осталось ' + Math.max(0, S.autoLeftSec || 0) + ' с · +30 с за ролик' : 'нужен авто-кликер';
   $('autoAdBtn').classList.toggle('off', S.up.auto <= 0);
@@ -590,8 +590,6 @@ document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () 
 // Бусты за ролик: показ через Adsgram, награда только после досмотра
 document.querySelectorAll('[data-boost]').forEach((b) => b.addEventListener('click', async () => {
   const kind = b.dataset.boost;
-  // Общий лимит 2 ролика в день на все бусты: проверяем до показа
-  if (S.adX2 <= 0) return toast('лимит роликов на сегодня');
   if (kind === 'auto' && S.up.auto <= 0) return toast('сначала купи авто-кликер');
   b.classList.add('wait');
   try {
@@ -601,7 +599,6 @@ document.querySelectorAll('[data-boost]').forEach((b) => b.addEventListener('cli
     return toast(e.message || 'реклама не показана');
   }
   b.classList.remove('wait');
-  S.adX2--;
   if (kind === 'x2') S.x2Until = Date.now() + 600000;
   if (kind === 'shield') S.shield = true;
   if (kind === 'reroll' && S.failCh >= 0) S.failCh = (S.failCh + 1) % chCount();
