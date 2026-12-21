@@ -89,7 +89,11 @@
   var startapp=(/^[0-9a-f]{64}$/.test(String(sp).toLowerCase())) ? ('?startapp='+String(sp).toLowerCase()) : '';
   function link(short){ return 'https://t.me/GatikaGames_bot/'+short+startapp; }
   if(w){ var gv=document.getElementById('gVolna'); if(gv) gv.href=link('volna');
-         var gp=document.getElementById('gPotok'); if(gp) gp.href=link('potok'); }
+         var gp=document.getElementById('gPotok'); if(gp) gp.href=link('potok');
+    // Запускаем игру именно как мини-аппу через API Telegram (не даём WebView открыть чат).
+    [gv,gp].forEach(function(el){ if(!el) return; el.addEventListener('click', function(ev){
+      try{ if(window.Telegram&&window.Telegram.WebApp&&window.Telegram.WebApp.openTelegramLink){ ev.preventDefault(); window.Telegram.WebApp.openTelegramLink(el.href); } }catch(e){}
+    }); }); }
 }catch(e){}})();
 </script>
 </body>
