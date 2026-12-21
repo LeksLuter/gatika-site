@@ -59,6 +59,9 @@ const PROFILE_UID = TG_USER ? ('tg:' + TG_USER.id) : (APP_UID || '');
 // Ролики показываются только внутри Telegram Mini App. В браузере Гатики
 // рекламного SDK нет, поэтому обмен минут там закрыт: без ролика минуты не выдаём.
 let adController = null;
+let adLastErr = '';       // причина последнего отказа Adsgram (для тоста)
+let adLastAt = 0;         // время последнего показа — пауза между роликами
+const AD_COOLDOWN_MS = 4000; // Adsgram блокирует «ролики подряд» (onNonStopShow)
 const ADS_AVAILABLE = !!(TG_INIT && TG_USER);
 function initAds() {
   const id = String(AD_CFG.adsgramBlockId || '').trim();
@@ -66,7 +69,18 @@ function initAds() {
   const s = document.createElement('script');
   s.src = 'https://sad.adsgram.ai/js/sad.min.js';
   s.onload = () => {
-    try { adController = window.Adsgram.init({ blockId: id }); } catch (e) { adController = null; }
+    try {
+      adController = window.Adsgram.init({
+        blockId: id,
+        debug: !!AD_CFG.adsgramDebug,
+      });
+      // Понятные причины вместо «ролик не показан»: нет ролика под GEO/время,
+      // подряд, длинная сессия, ошибка рендера.
+      adController.addEventListener('onBannerNotFound', () => { adLastErr = 'нет ролика сейчас — попробуй позже'; });
+      adController.addEventListener('onNonStopShow', () => { adLastErr = 'подожди пару секунд перед следующим роликом'; });
+      adController.addEventListener('onTooLongSession', () => { adLastErr = 'сессия длинная — перезапусти игру'; });
+      adController.addEventListener('onError', () => { adLastErr = 'ролик не загрузился'; });
+    } catch (e) { adController = null; }
   };
   document.head.appendChild(s);
 }
@@ -76,11 +90,15 @@ function showAd() {
     if (!ADS_AVAILABLE) { reject(new Error('ролики показывают только в Telegram')); return; }
     if (!id) { reject(new Error('реклама ещё не подключена')); return; }
     if (!adController) { reject(new Error('реклама ещё загружается, повтори')); return; }
+    const wait = AD_COOLDOWN_MS - (Date.now() - adLastAt);
+    if (wait > 0) { reject(new Error('подожди ' + Math.ceil(wait / 1000) + ' с перед следующим роликом')); return; }
+    adLastErr = '';
     adController.show().then((res) => {
+      adLastAt = Date.now();
       // Adsgram отдаёт done только за досмотренный ролик
       if (res && (res.done || res.status === 'success')) resolve(res);
-      else reject(new Error('ролик не досмотрен'));
-    }).catch(() => reject(new Error('ролик не показан')));
+      else reject(new Error(adLastErr || 'ролик не досмотрен'));
+    }).catch((e) => reject(new Error(adLastErr || (e && e.description) || 'ролик не показан')));
   });
 }
 initAds();
