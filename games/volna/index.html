@@ -260,7 +260,20 @@
              up:{zone:0,speed:0,mult:0,shield:0}};
   let S=Object.assign({},def,JSON.parse(localStorage.getItem(SAVE)||'{}'));
   S.up=Object.assign({},def.up,S.up||{});
-  const save=()=>{try{localStorage.setItem(SAVE,JSON.stringify(S));}catch(e){}};
+  const save=()=>{try{localStorage.setItem(SAVE,JSON.stringify(S));}catch(e){} try{schedulePush();}catch(e){} };
+  // ---- Сервер: профиль игры изолирован (game=volna), минуты — общий счёт Гатики ----
+  const API='https://api.gatika.ru:8443';
+  const GAME='volna';
+  const TG_INIT=(function(){try{return (window.Telegram&&window.Telegram.WebApp&&window.Telegram.WebApp.initData)||'';}catch(e){return '';}})();
+  const DEVICE_UID=(function(){try{var raw=(window.Telegram&&window.Telegram.WebApp&&window.Telegram.WebApp.initDataUnsafe&&window.Telegram.WebApp.initDataUnsafe.start_param)||'';if(!raw&&location.hash.length>1){raw=new URLSearchParams(location.hash.slice(1)).get('tgWebAppStartParam')||'';}var u=String(raw).toLowerCase();return /^[0-9a-f]{64}$/.test(u)?u:'';}catch(e){return '';}})();
+  let synced=false, pushAt=0, pushTimer=0, lastPushed='';
+  function progressSnapshot(){return {tokens:S.tokens,up:S.up,level:S.level,xp:S.xp,best:S.best,prest:S.prest,streak:S.streak};}
+  function progressSig(){return JSON.stringify(progressSnapshot());}
+  function schedulePush(){ if(!TG_INIT||!synced) return; var now=Date.now(); if(now-pushAt>=1500){pushAt=now;pushProfile();} else if(!pushTimer){pushTimer=setTimeout(function(){pushTimer=0;pushAt=Date.now();pushProfile();},1500-(now-pushAt));} }
+  async function pushProfile(){ if(!TG_INIT||!synced) return; var sig=progressSig(); if(sig===lastPushed) return; try{ var r=await fetch(API+'/v1/bonus/profile',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({game:GAME,initData:TG_INIT,profile:progressSnapshot(),lastSeen:Date.now()})}); if(r.ok) lastPushed=sig; }catch(e){} }
+  async function pullProfile(){ if(!TG_INIT){synced=true;return;} try{ var r=await fetch(API+'/v1/bonus/profile?game='+GAME+'&initData='+encodeURIComponent(TG_INIT)); var j= await r.json(); if(j&&j.profile&&typeof j.profile==='object'){ var p=j.profile; if(typeof p.tokens==='number')S.tokens=p.tokens; if(p.up&&typeof p.up==='object'){for(var k in S.up){if(typeof p.up[k]==='number')S.up[k]=p.up[k];}} ['level','xp','best','prest','streak'].forEach(function(f){if(typeof p[f]==='number')S[f]=p[f];}); try{localStorage.setItem(SAVE,JSON.stringify(S));}catch(e){} paint(); if(typeof renderShop==='function')renderShop(); } lastPushed=progressSig(); synced=true; }catch(e){ synced=true; } }
+  async function exServer(){ try{ var tx='v'+Date.now().toString(36)+Math.random().toString(36).slice(2,8); var b={initData:TG_INIT,tx:tx}; if(DEVICE_UID)b.uid=DEVICE_UID; var r=await fetch(API+'/v1/bonus/game',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)}); return r.ok?await r.json():null; }catch(e){return null;} }
+
   const fmt=n=>n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e4?(n/1e3).toFixed(1)+'K':String(n);
   const xpNeed=()=>100+(S.level-1)*120;
   function addXp(n){S.xp+=n;while(S.xp>=xpNeed()&&S.level<99){S.xp-=xpNeed();S.level++;}}
@@ -439,14 +452,14 @@
     const m=1+Math.min(6,S.streak)*0.5;const pool=[{t:'+'+(300*m|0)+' ток',f:()=>S.tokens+=300*m|0},{t:'+'+(150*m|0)+' ток',f:()=>S.tokens+=150*m|0},{t:'+10 мин',f:()=>S.minutes+=10},{t:'+1 щит',f:()=>S.up.shield=(S.up.shield||0)+1}];
     const r=pool[Math.floor(Math.random()*pool.length)];S.tokens+=100;r.f();if(S.streak<7)S.streak++;S.chestDay=today();save();paint();paintStreak();reward('Сундук открыт!','+100 ток · '+r.t,'🎁');};
   $('enBtn').onclick=async()=>{if(S.energy>=ENERGY_MAX){paint();return;}$('enBtn').disabled=true;await playAd();S.energy=Math.min(ENERGY_MAX,S.energy+1);save();paint();$('enBtn').disabled=false;reward('+1 энергия','Забег доступен','⚡');};
-  $('exBtn').onclick=async()=>{if(S.tokens<500)return reward('Не хватает','500 токенов — набей в «Волне»','⚠️');$('exBtn').disabled=true;await playAd();S.tokens-=500;S.minutes+=5;S.exch=(S.exch||0)+1;save();paint();$('exBtn').disabled=false;reward('Обмен подтверждён','+5 премиум-минут в Гатику','🎉');};
+  $('exBtn').onclick=async()=>{if(S.tokens<500)return reward('Не хватает','500 токенов — набей в «Волне»','⚠️');$('exBtn').disabled=true;await playAd();S.tokens-=500;S.exch=(S.exch||0)+1;save();paint();var j=TG_INIT?await exServer():null;if(j&&typeof j.remainingMin==='number'){S.minutes=j.remainingMin;}else{S.minutes+=5;}save();paint();$('exBtn').disabled=false;reward('Обмен подтверждён','+5 премиум-минут в Гатику','🎉');};
 
   // ---- tabs ----
   function openTab(name){document.querySelectorAll('.tabbar div').forEach(x=>x.classList.toggle('on',x.dataset.tab===name));document.querySelectorAll('.view').forEach(x=>x.classList.remove('on'));$('v-'+name).classList.add('on');if(name==='up')renderShop();if(name==='rate')renderBoard();if(name==='bonus'){paintStreak();renderTasks();}}
   document.querySelectorAll('.tabbar div').forEach(t=>t.onclick=()=>openTab(t.dataset.tab));
 
   // ---- init ----
-  paint();renderShop();paintStreak();updateFlow();initRate();renderBoard();initBonusExtra();renderTasks();
+  paint();renderShop();paintStreak();updateFlow();initRate();renderBoard();initBonusExtra();renderTasks();try{pullProfile();}catch(e){}
   if((location.search||'').indexOf('surge=1')>=0){ try{ startRun(); setTimeout(function(){ if(rune){ rune.score=4280; rune.combo=12; rune.flow=100; document.getElementById('score').textContent=rune.score; document.getElementById('comboLbl').textContent='×12'; document.getElementById('comboLbl').classList.add('hot'); updateFlow(); triggerSurge(); } }, 450); }catch(e){} }
   (function(){function hh(){var h=(location.hash||'').replace('#','');if(['game','up','rate','bonus'].indexOf(h)>=0)openTab(h);}window.addEventListener('hashchange',hh);})();
 })();
