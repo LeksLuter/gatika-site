@@ -341,6 +341,23 @@ const $ = (id) => document.getElementById(id);
 const fmt = (n) => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e4 ? (n / 1e3).toFixed(1) + 'K' : String(n);
 let toastT = 0;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1600); }
+// Попап после досмотренного ролика: явно подтверждает, что показ засчитан и бонус начислен.
+let rwTimer = 0;
+function rewardPopup(title, sub, icon) {
+  const m = $('rwModal');
+  if (!m) return toast(title || 'готово');
+  $('rwIc').textContent = icon || '✓';
+  $('rwTitle').textContent = title;
+  $('rwSub').textContent = sub || '';
+  m.classList.add('on');
+  clearTimeout(rwTimer);
+  rwTimer = setTimeout(() => m.classList.remove('on'), 6000);
+}
+(function () {
+  const hide = () => { clearTimeout(rwTimer); const m = $('rwModal'); if (m) m.classList.remove('on'); };
+  const ok = $('rwOk'); if (ok) ok.addEventListener('click', hide);
+  const m = $('rwModal'); if (m) m.addEventListener('click', (e) => { if (e.target.id === 'rwModal') hide(); });
+})();
 function xpNeed() { return 100 + (S.level - 1) * 120; }
 function addXp(n) {
   S.xp += n;
@@ -590,7 +607,8 @@ document.querySelectorAll('[data-boost]').forEach((b) => b.addEventListener('cli
   if (kind === 'reroll' && S.failCh >= 0) S.failCh = (S.failCh + 1) % chCount();
   if (kind === 'auto') S.autoLeftSec = (S.autoLeftSec || 0) + 30;
   S.adViews++; S.dayAdViews = (S.dayAdViews || 0) + 1; S.weekAds = (S.weekAds || 0) + 1; if (S.adViews >= 5) markAch('ads5');
-  toast('ролик просмотрен');
+  const rwText = { x2: '×2 токенов на 10 минут', shield: 'Щит на один сбой заряжен', reroll: 'Сбой переброшен на другой канал', auto: '+30 секунд авто-кликера' }[kind] || 'бонус начислен';
+  rewardPopup('Ролик засчитан', rwText);
   save(); render();
 }));
 $('offlineBtn').addEventListener('click', () => {
@@ -690,7 +708,7 @@ $('exBtn').addEventListener('click', async () => {
     if (S.gameLeft === null) break;
   }
   exBusy = false;
-  if (done > 0) { float('+' + totalMin + ' мин'); toast('+' + totalMin + ' премиум-минут'); }
+  if (done > 0) { float('+' + totalMin + ' мин'); rewardPopup('Обмен подтверждён', '+' + totalMin + ' премиум-минут зачислено в Гатику'); }
   else if (stopMsg) toast(stopMsg);
   pushAt = 0; // списание токенов уходит на сервер немедленно, без задержки
   save(); render();
