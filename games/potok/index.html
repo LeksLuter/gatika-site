@@ -25,6 +25,7 @@
   body.tg{padding:0;padding-top:env(safe-area-inset-top)}
   @media (max-width:480px){.phone{border:0;border-radius:0;box-shadow:none;width:100%}}
   .top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px}
+  .gback{display:inline-flex;align-items:center;gap:4px;margin-bottom:5px;font-size:11px;font-weight:800;color:var(--dim);text-decoration:none}
   .brand{font-size:15px;font-weight:800;letter-spacing:.6px}
   .sub{font-size:10.5px;color:var(--dim);margin-top:2px}
   .balance{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 10px;
@@ -115,7 +116,7 @@
 <body>
 <div class="phone" id="phone">
   <div class="top">
-    <div><div class="brand">ГАТИКА · ПОТОК</div><div class="sub">жми каналы и меняй токены на минуты</div></div>
+    <div><a class="gback" href="../">‹ игры</a><div class="brand">ГАТИКА · ПОТОК</div><div class="sub">жми каналы и меняй токены на минуты</div></div>
     <div class="balance"><span id="tokens">0</span> <small>токенов</small></div>
   </div>
 
