@@ -11,5 +11,5 @@ window.GATIKA_PLAY = {
   adsgramDebug: false,
   // Имя бота Telegram: кнопка «Открыть» на странице игры ведёт в него
   // со startapp = ключ устройства, чтобы минуты из Telegram шли на счёт приложения.
-  botUsername: 'GatikaPotok_bot',
+  botUsername: 'GatikaGames_bot',
 };
