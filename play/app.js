@@ -453,8 +453,8 @@ function render() {
   if (needTgApp) {
     // В браузере Гатики сразу открываем Telegram (схема tg://), иначе — ссылка t.me.
     $('tgLink').href = window.GatikaHost
-      ? 'tg://resolve?domain=' + encodeURIComponent(BOT_USER) + '&startapp=' + DEVICE_UID
-      : 'https://t.me/' + encodeURIComponent(BOT_USER) + '?startapp=' + DEVICE_UID;
+      ? 'tg://resolve?domain=' + encodeURIComponent(BOT_USER) + '&appname=apps&startapp=' + DEVICE_UID
+      : 'https://t.me/' + encodeURIComponent(BOT_USER) + '/apps?startapp=' + DEVICE_UID;
   }
   const offMin = Math.floor(S.offlineMin || 0);
   $('offlineSub').textContent = '+' + fmt(offMin * offlineRate()) + ' ток · копилось ' + offMin + ' мин из ' + offlineMaxMin();
