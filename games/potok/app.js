@@ -10,8 +10,10 @@ if (TG && TG.initData !== undefined) {
   } catch (e) {}
 }
 // Пользователь Telegram: id нужен серверу, чтобы начислять минуты на его учётку
-const TG_USER = (TG && TG.initDataUnsafe && TG.initDataUnsafe.user) ? TG.initDataUnsafe.user : null;
-const TG_INIT = (TG && TG.initData) ? TG.initData : '';
+const STORED_INIT = (function(){try{return sessionStorage.getItem('gg_tg_init')||''}catch(e){return ''}})();
+const STORED_START = (function(){try{return sessionStorage.getItem('gg_start')||''}catch(e){return ''}})();
+const TG_INIT = (TG && TG.initData) ? TG.initData : STORED_INIT;
+const TG_USER = (TG && TG.initDataUnsafe && TG.initDataUnsafe.user) ? TG.initDataUnsafe.user : (function(){try{var d=TG_INIT;if(!d)return null;var p=new URLSearchParams(d);return JSON.parse(p.get('user')||'null');}catch(e){return null}})();
 const AD_CFG = window.GATIKA_PLAY || {};
 // Имя бота из config.js: по нему кнопка «Открыть» ведёт в Telegram с ключом устройства.
 const BOT_USER = String(AD_CFG.botUsername || '').trim();
@@ -28,6 +30,7 @@ const APP_UID = (() => {
 const TG_START = (() => {
   try {
     let raw = (TG && TG.initDataUnsafe && TG.initDataUnsafe.start_param) || '';
+    if (!raw) { try { raw = STORED_START || ''; } catch (e) {} }
     if (!raw && location.hash.length > 1) {
       raw = new URLSearchParams(location.hash.slice(1)).get('tgWebAppStartParam') || '';
     }

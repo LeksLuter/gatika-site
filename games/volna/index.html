@@ -264,8 +264,8 @@
   // ---- Сервер: профиль игры изолирован (game=volna), минуты — общий счёт Гатики ----
   const API='https://api.gatika.ru:8443';
   const GAME='volna';
-  const TG_INIT=(function(){try{return (window.Telegram&&window.Telegram.WebApp&&window.Telegram.WebApp.initData)||'';}catch(e){return '';}})();
-  const DEVICE_UID=(function(){try{var raw=(window.Telegram&&window.Telegram.WebApp&&window.Telegram.WebApp.initDataUnsafe&&window.Telegram.WebApp.initDataUnsafe.start_param)||'';if(!raw&&location.hash.length>1){raw=new URLSearchParams(location.hash.slice(1)).get('tgWebAppStartParam')||'';}var u=String(raw).toLowerCase();return /^[0-9a-f]{64}$/.test(u)?u:'';}catch(e){return '';}})();
+  const TG_INIT=(function(){try{return (window.Telegram&&window.Telegram.WebApp&&window.Telegram.WebApp.initData)||(sessionStorage.getItem('gg_tg_init')||'');}catch(e){return '';}})();
+  const DEVICE_UID=(function(){try{var raw=(window.Telegram&&window.Telegram.WebApp&&window.Telegram.WebApp.initDataUnsafe&&window.Telegram.WebApp.initDataUnsafe.start_param)||'';if(!raw){try{raw=sessionStorage.getItem('gg_start')||'';}catch(e2){}} if(!raw&&location.hash.length>1){raw=new URLSearchParams(location.hash.slice(1)).get('tgWebAppStartParam')||'';}var u=String(raw).toLowerCase();return /^[0-9a-f]{64}$/.test(u)?u:'';}catch(e){return '';}})();
   let synced=false, pushAt=0, pushTimer=0, lastPushed='';
   function progressSnapshot(){return {tokens:S.tokens,up:S.up,level:S.level,xp:S.xp,best:S.best,prest:S.prest,streak:S.streak};}
   function progressSig(){return JSON.stringify(progressSnapshot());}

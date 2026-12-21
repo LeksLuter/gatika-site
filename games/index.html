@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <title>Гатика · Игры</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <meta property="og:title" content="ГАТИКА GAMES">
 <meta property="og:image" content="https://gatika.ru/games/cover.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -74,5 +75,16 @@
 
   <div class="note">Реклама даёт бусты в игре — повод её просмотреть.</div>
 </div>
+<script>
+/* Telegram инжектит initData только на стартовый URL мини-аппы (/games/).
+   При переходе на подстраницу (игру) он теряется — сохраняем его в sessionStorage
+   (тот же origin), игры подхватят. */
+(function(){try{
+  var w=window.Telegram&&window.Telegram.WebApp;
+  if(w&&w.initData) sessionStorage.setItem('gg_tg_init',w.initData);
+  var sp=(w&&w.initDataUnsafe&&w.initDataUnsafe.start_param)||'';
+  if(sp) sessionStorage.setItem('gg_start',sp);
+}catch(e){}})();
+</script>
 </body>
 </html>
