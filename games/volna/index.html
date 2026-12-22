@@ -7,6 +7,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>ВОЛНА · Прилив</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="config.js"></script>
 <style>
   :root{
     --card:rgba(255,255,255,.07); --line:rgba(255,255,255,.14);
@@ -346,12 +347,48 @@
     $('lvNum').textContent='ур.'+S.level; $('lvBar').style.width=Math.min(100,S.xp/xpNeed()*100)+'%';
     if($('enSub'))$('enSub').textContent=S.energy+' из '+ENERGY_MAX+(S.energy<ENERGY_MAX?' · +1 через '+Math.ceil((ENERGY_MS-(Date.now()-S.energyTs))/60000)+' мин':'');
   }
-  // ---- ad ----
-  let adResolve=null;
-  function playAd(){return new Promise(res=>{const ov=$('adOv');ov.classList.add('on');let pct=0,part=0;$('adState').textContent='Загрузка ролика…';$('adSeg').querySelectorAll('i').forEach(i=>i.classList.remove('on'));
-    const t=setInterval(()=>{pct=Math.min(100,pct+5);const np=Math.min(3,Math.floor(pct/34)+1);if(np!==part){part=np;$('adSeg').querySelectorAll('i').forEach((i,k)=>i.classList.toggle('on',k<part));$('adState').textContent='Ролик '+part+'/3';}
-      $('adBar').textContent='Реклама '+pct+'%';$('adTime').textContent=Math.max(0,Math.ceil((100-pct)/20))+' с';
-      if(pct>=100){clearInterval(t);$('adState').textContent='Готово';$('adBar').textContent='Реклама засчитана';setTimeout(()=>{ov.classList.remove('on');S.adCount=(S.adCount||0)+1;rollDay();S.dayAds=(S.dayAds||0)+1;save();res();},420);}},55);});}
+  // ---- Реклама Adsgram (модуль Reward) ----
+  // Ролики показываются только внутри Telegram Mini App; награда — после досмотра.
+  const AD_CFG=window.GATIKA_PLAY||{};
+  const ADS_AVAILABLE=!!(TG_INIT&&TG_USER);
+  const AD_COOLDOWN_MS=4000;
+  let adController=null, adLastErr='', adLastAt=0;
+  function initAds(){
+    const id=String(AD_CFG.adsgramBlockId||'').trim();
+    if(!id||!ADS_AVAILABLE) return;
+    const s=document.createElement('script');
+    s.src='https://sad.adsgram.ai/js/sad.min.js';
+    s.onload=function(){
+      try{
+        adController=window.Adsgram.init({blockId:id, debug:!!AD_CFG.adsgramDebug});
+        adController.addEventListener('onBannerNotFound',function(){adLastErr='нет ролика сейчас — попробуй позже';});
+        adController.addEventListener('onNonStopShow',function(){adLastErr='подожди пару секунд перед следующим роликом';});
+        adController.addEventListener('onTooLongSession',function(){adLastErr='сессия длинная — перезапусти игру';});
+        adController.addEventListener('onError',function(){adLastErr='ролик не загрузился';});
+      }catch(e){adController=null;}
+    };
+    document.head.appendChild(s);
+  }
+  initAds();
+  function playAd(){
+    return new Promise(function(resolve){
+      const id=String(AD_CFG.adsgramBlockId||'').trim();
+      const fail=function(msg){reward('Ролик не показан',msg||'реклама недоступна','⚠️');resolve(false);};
+      if(!ADS_AVAILABLE){fail('ролики показывают только в Telegram');return;}
+      if(!id){fail('реклама ещё не подключена');return;}
+      if(!adController){fail('реклама ещё загружается, повтори');return;}
+      const wait=AD_COOLDOWN_MS-(Date.now()-adLastAt);
+      if(wait>0){fail('подожди '+Math.ceil(wait/1000)+' с перед следующим роликом');return;}
+      adLastErr='';
+      adController.show().then(function(r){
+        adLastAt=Date.now();
+        if(r&&(r.done||r.status==='success')){
+          S.adCount=(S.adCount||0)+1;rollDay();S.dayAds=(S.dayAds||0)+1;save();paint();
+          resolve(true);
+        } else fail(adLastErr||'ролик не досмотрен');
+      }).catch(function(e){fail(adLastErr||(e&&e.description)||'ролик не показан');});
+    });
+  }
   let rwT=0;
   function reward(t,s,ic){$('rwIc').textContent=ic||'✓';$('rwT').textContent=t;$('rwS').textContent=s||'';$('rw').classList.add('on');clearTimeout(rwT);rwT=setTimeout(()=>$('rw').classList.remove('on'),5200);}
   $('rwOk').onclick=()=>{clearTimeout(rwT);$('rw').classList.remove('on');};
@@ -474,7 +511,7 @@
     $('resCard').style.display='block';addXp(20+Math.floor(rune.score/50));paint();
   }
   $('takeBtn').onclick=()=>grantRun(1);
-  $('x2Btn').onclick=async()=>{$('x2Btn').disabled=true;await playAd();grantRun(2);$('x2Btn').disabled=false;};
+  $('x2Btn').onclick=async()=>{$('x2Btn').disabled=true;if(!await playAd()){$('x2Btn').disabled=false;return;}grantRun(2);$('x2Btn').disabled=false;};
   function grantRun(mult){
     const got=Math.round(rune.score*mult);rollDay();S.dayRuns=(S.dayRuns||0)+1;S.runs=(S.runs||0)+1;S.tokens+=got;if(rune.score>S.best)S.best=rune.score;save();paint();
     reward(mult>1?'Забег ×2':'Забег забран','+'+fmt(got)+' токенов · приливов: '+rune.surgeCount,mult>1?'⚡':'🌊');
@@ -507,11 +544,11 @@
   function paintStreak(){const el=$('streak');el.innerHTML='';const opened=S.chestDay===today();
     for(let i=1;i<=7;i++){const d=document.createElement('div');d.className='dot'+(i<S.streak?' on':'')+(i===S.streak&&!opened?' today':'')+(opened&&i===S.streak?' on':'');d.textContent=(i<S.streak||(opened&&i===S.streak))?'✓':i;el.appendChild(d);}
     $('chestSub').textContent=(S.streak>1?'серия '+S.streak+' · ':'')+(opened?'открыт, до завтра':'сегодня не открыт');$('chestBtn').textContent=opened?'Открыт · завтра снова':'Открыть сундук';$('chestBtn').disabled=opened;}
-  $('chestBtn').onclick=async()=>{if(S.chestDay===today())return;$('chestBtn').disabled=true;await playAd();
+  $('chestBtn').onclick=async()=>{if(S.chestDay===today())return;$('chestBtn').disabled=true;if(!await playAd()){paintStreak();return;}
     const m=1+Math.min(6,S.streak)*0.5;const pool=[{t:'+'+(300*m|0)+' ток',f:()=>S.tokens+=300*m|0},{t:'+'+(150*m|0)+' ток',f:()=>S.tokens+=150*m|0},{t:'+1 энергия',f:()=>S.energy=Math.min(ENERGY_MAX,S.energy+1)},{t:'+1 щит',f:()=>S.up.shield=(S.up.shield||0)+1}];
     const r=pool[Math.floor(Math.random()*pool.length)];S.tokens+=100;r.f();if(S.streak<7)S.streak++;S.chestDay=today();save();paint();paintStreak();reward('Сундук открыт!','+100 ток · '+r.t,'🎁');};
-  $('enBtn').onclick=async()=>{if(S.energy>=ENERGY_MAX){paint();return;}$('enBtn').disabled=true;await playAd();S.energy=Math.min(ENERGY_MAX,S.energy+1);save();paint();$('enBtn').disabled=false;reward('+1 энергия','Забег доступен','⚡');};
-  $('exBtn').onclick=async()=>{if(S.tokens<500)return reward('Не хватает','500 токенов — набей в «Волне»','⚠️');if(!ACCOUNT_UID)return reward('Нет связи','Открой игру из Telegram или приложения Гатика','⚠️');$('exBtn').disabled=true;await playAd();var j=await exServer();if(j&&typeof j.remainingMin==='number'){S.tokens-=500;rollDay();S.dayExch=(S.dayExch||0)+1;S.exch=(S.exch||0)+1;S.minutes=j.remainingMin;save();paint();reward('Обмен подтверждён','+5 премиум-минут в Гатику','🎉');}else{reward('Обмен не прошёл','Сервер не ответил — токены остались','⚠️');}$('exBtn').disabled=false;};
+  $('enBtn').onclick=async()=>{if(S.energy>=ENERGY_MAX){paint();return;}$('enBtn').disabled=true;if(!await playAd()){$('enBtn').disabled=false;return;}S.energy=Math.min(ENERGY_MAX,S.energy+1);save();paint();$('enBtn').disabled=false;reward('+1 энергия','Забег доступен','⚡');};
+  $('exBtn').onclick=async()=>{if(S.tokens<500)return reward('Не хватает','500 токенов — набей в «Волне»','⚠️');if(!ACCOUNT_UID)return reward('Нет связи','Открой игру из Telegram или приложения Гатика','⚠️');$('exBtn').disabled=true;if(!await playAd()){$('exBtn').disabled=false;return;}var j=await exServer();if(j&&typeof j.remainingMin==='number'){S.tokens-=500;rollDay();S.dayExch=(S.dayExch||0)+1;S.exch=(S.exch||0)+1;S.minutes=j.remainingMin;save();paint();reward('Обмен подтверждён','+5 премиум-минут в Гатику','🎉');}else{reward('Обмен не прошёл','Сервер не ответил — токены остались','⚠️');}$('exBtn').disabled=false;};
 
   // ---- рейтинг, задания дня, ежедневные кнопки (блоки разметки) ----
   function dayKey(){const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();}
@@ -568,7 +605,7 @@
       if($('comboBtn'))$('comboBtn').onclick=async ()=>{
         rollDay();
         if(S.comboDay===dayKey()){ reward('Уже получено','Комбо дня — завтра снова','⏳'); return; }
-        $('comboBtn').disabled=true; await playAd();
+        $('comboBtn').disabled=true; if(!await playAd()){$('comboBtn').disabled=false;return;}
         S.comboDay=dayKey(); S.tokens+=200; save(); paint();
         if($('comboSub'))$('comboSub').textContent='получено сегодня · завтра снова';
         $('comboBtn').disabled=false;

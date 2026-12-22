@@ -4,7 +4,7 @@
 window.GATIKA_PLAY = {
   // blockId блока типа Reward из кабинета Adsgram (https://partner.adsgram.ai).
   // Пусто — кнопки «Смотреть» работают в демо-режиме без показа рекламы.
-  adsgramBlockId: '66558',
+  adsgramBlockId: '67254',
   // true — Adsgram покажет ТЕСТОВЫЙ ролик и пишет debug-логи в консоль, но
   // такие показы НЕ идут в статистику и Reward URL не вызывается. Только для
   // проверки интеграции; в проде держать false.
