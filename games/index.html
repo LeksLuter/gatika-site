@@ -84,6 +84,9 @@
   if(w&&w.initData) sessionStorage.setItem('gg_tg_init',w.initData);
   var sp=(w&&w.initDataUnsafe&&w.initDataUnsafe.start_param)||'';
   if(sp) sessionStorage.setItem('gg_start',sp);
+  // Ключ устройства — в localStorage общего origin: игры (Поток/Волна) читают его
+  // как фолбэк, чтобы минуты шли/читались со счёта устройства даже на прямых открытиях.
+  try{ var key=String(sp||'').toLowerCase(); if(/^[0-9a-f]{64}$/.test(key)) localStorage.setItem('gatika-play-device-uid',key); }catch(e){}
   // Каждая игра — ОТДЕЛЬНАЯ мини-аппа бота (иначе initData не доходит до подстраницы).
   // Открываем игру через t.me/GatikaGames_bot/<игра>?startapp=<ключ устройства>.
   var startapp=(/^[0-9a-f]{64}$/.test(String(sp).toLowerCase())) ? ('?startapp='+String(sp).toLowerCase()) : '';
