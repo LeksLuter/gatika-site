@@ -483,14 +483,15 @@
   var API='https://api.gatika.ru:8443'; var GAME='volna';
   var ico=document.getElementById('syncIco'),txt=document.getElementById('syncTxt'),sub=document.getElementById('syncSub'),btn=document.getElementById('syncOk'),gate=document.getElementById('syncGate');
   if(!gate) return;
-  var ok=false;
+  var ok=false,lI=0,lD='';
   function show(){ ico.textContent='⏳'; txt.textContent='Синхронизация данных…'; sub.textContent='сверяем профиль с сервером'; btn.style.display='none'; }
   function success(){ ok=true; ico.textContent='✅'; txt.textContent='Данные синхронизированы'; sub.textContent='можно играть'; btn.textContent='Играть ▶'; btn.style.display='inline-block'; }
-  function fail(){ ok=false; ico.textContent='⛔'; txt.textContent='Нет связи с сервером'; sub.textContent='без связи реклама и минуты недоступны — проверь соединение'; btn.textContent='Повторить'; btn.style.display='inline-block'; }
+  function fail(){ ok=false; ico.textContent='⛔'; txt.textContent='Нет связи с сервером'; sub.textContent='без связи реклама и минуты недоступны — проверь соединение · i='+lI+' d='+(lD?'1':'0'); btn.textContent='Повторить'; btn.style.display='inline-block'; }
   function run(n){
-    var init=readInit(), dev=readDev();
-    if(!init){ if(n>0){ setTimeout(function(){run(n-1);},800); return; } fail(); return; }
-    var url=API+'/v1/bonus/profile?'+(GAME?('game='+GAME+'&'):'')+'initData='+encodeURIComponent(init)+(dev?('&uid='+dev):'');
+    var init=readInit(), dev=readDev(); lI=init.length; lD=dev;
+    if(!init && !dev){ if(n>0){ setTimeout(function(){run(n-1);},800); return; } fail(); return; }
+    var p=[]; if(GAME) p.push('game='+GAME); if(init) p.push('initData='+encodeURIComponent(init)); if(dev) p.push('uid='+dev);
+    var url=API+'/v1/bonus/profile?'+p.join('&');
     fetch(url,{cache:'no-store'}).then(function(r){ if(r.ok) success(); else if(n>0) setTimeout(function(){run(n-1);},1200); else fail(); }).catch(function(){ if(n>0) setTimeout(function(){run(n-1);},1200); else fail(); });
   }
   btn.onclick=function(){ if(ok){ gate.style.display='none'; } else { show(); run(3); } };
