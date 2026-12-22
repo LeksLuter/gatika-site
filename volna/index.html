@@ -487,7 +487,9 @@
   btn.onclick=function(){ gate.style.display='none'; };
   if(!init){ done(false); return; }
   var url=API+'/v1/bonus/profile?game=volna&initData='+encodeURIComponent(init)+(dev?'&uid='+dev:'');
-  fetch(url,{cache:'no-store'}).then(function(r){ done(r.ok); }).catch(function(){ done(false); });
+  function attempt(n){ fetch(url,{cache:'no-store'}).then(function(r){ if(r.ok) done(true); else if(n>0) setTimeout(function(){attempt(n-1);},1200); else done(false); }).catch(function(){ if(n>0) setTimeout(function(){attempt(n-1);},1200); else done(false); }); }
+  if(!init){ var t=0, iv=setInterval(function(){ t++; var w2=window.Telegram&&window.Telegram.WebApp; var i2=(w2&&w2.initData)||''; try{ if(!i2) i2=sessionStorage.getItem('gg_tg_init')||''; }catch(e){} if(i2){ clearInterval(iv); done; var u2=url.replace(/initData=[^&]*/, 'initData='+encodeURIComponent(i2)); fetch(u2,{cache:'no-store'}).then(function(r){done(r.ok);}).catch(function(){done(false);}); } else if(t>=6){ clearInterval(iv); done(false); } },500); return; }
+  attempt(2);
 })();
 </script>
 
