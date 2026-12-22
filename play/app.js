@@ -216,9 +216,13 @@ function profileSnapshot() {
 //  - Миграция старого клиента (у него `rev` = 0): при первом запуске берём тот
 //    профиль, где больше прогресса (по токенам), чтобы никто не потерял данные.
 let pushAt = 0, pushTimer = 0, synced = false, lastPushedSig = '', pulling = false;
+// Запись только на устройство — без отправки на сервер (для служебных полей вроде `rev`).
+function persistLocal() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {}
+}
 function save() {
   S.lastSeen = Date.now();
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {}
+  persistLocal();
   schedulePush();
 }
 function schedulePush() {
@@ -252,7 +256,18 @@ async function pushProfile() {
     if (TG_INIT) body.initData = TG_INIT; else body.uid = PROFILE_UID;
     if (TG_INIT && DEVICE_UID) body.uid = DEVICE_UID;
     const r = await apiPost('/v1/bonus/profile', body);
-    if (r && (r.ok || r.accepted)) { S.rev = rev; lastPushedSig = sig; }
+    if (r && r.accepted === false && r.profile && typeof r.profile === 'object') {
+      // Сервер новее (профиль с другого устройства): берём его, свой не навязываем.
+      mergeProfile(r.profile);
+      S.rev = Number(r.lastSeen) || 0;
+      lastPushedSig = progressSig();
+      persistLocal();
+      render();
+    } else if (r && r.ok) {
+      S.rev = Number(r.lastSeen) || rev;
+      lastPushedSig = sig;
+      persistLocal();
+    }
   } catch (e) {}
 }
 // Чтение общего профиля. initial=true — стартовое (с миграцией и повторами),
@@ -272,8 +287,9 @@ async function pullProfile(initial) {
       if (TG_INIT && DEVICE_UID) q += '&uid=' + encodeURIComponent(DEVICE_UID);
       const r = await apiGet('/v1/bonus/profile?' + q);
       ok = true;
-      if (r && r.profile && typeof r.profile === 'object') {
-        const localRev = S.rev || 0, serverRev = r.lastSeen || 0;
+      const hasSrv = r && r.profile && typeof r.profile === 'object';
+      if (hasSrv) {
+        const localRev = Number(S.rev) || 0, serverRev = Number(r.lastSeen) || 0;
         let adopted = false;
         if (initial && localRev === 0) {
           if ((r.profile.tokens || 0) > (S.tokens || 0)) { mergeProfile(r.profile); accrueOffline(); adopted = true; }
@@ -283,25 +299,35 @@ async function pullProfile(initial) {
           adopted = true;
         }
         if (adopted) {
+          // Берём версию сервера (`lastSeen`), а не `rev` из снимка профиля: иначе
+          // опрос каждые 2,5 с снова считал бы сервер новее и затирал прогресс.
+          S.rev = Math.max(serverRev, Number(S.rev) || 0);
           lastPushedSig = progressSig(); // приняли сервер — обратно не шлём
-          try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {}
+          persistLocal();
           render();
         }
+      } else if (initial) {
+        // Профиля на сервере ещё нет — после чтения отправим локальный.
+        lastPushedSig = '';
       }
     } catch (e) {
       if (initial && attempt < 2) await new Promise((z) => setTimeout(z, 1500));
     }
   }
   pulling = false;
-  if (ok) synced = true;
-  else if (initial) setTimeout(() => { if (!synced) pullProfile(true); }, 6000);
+  if (ok) {
+    synced = true;
+    // Первый синк: сервер пуст или локальный профиль новее (не принят) —
+    // сразу сохраняем свой, чтобы сервер и устройство совпадали.
+    if (initial && lastPushedSig === '') pushProfile();
+  } else if (initial) setTimeout(() => { if (!synced) pullProfile(true); }, 6000);
   if (ok && initial) render();
 }
 function mergeProfile(d) {
   try {
     for (const k of Object.keys(S)) {
       if (!(k in d) || d[k] === null) continue;
-      if (k === 'up' || k === 'missions' || k === 'ach') continue;
+      if (k === 'up' || k === 'missions' || k === 'ach' || k === 'rev') continue;
       if (typeof d[k] === typeof S[k]) S[k] = d[k];
     }
     if (d.up && typeof d.up === 'object') {

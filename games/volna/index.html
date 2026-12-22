@@ -258,24 +258,79 @@
   const $=id=>document.getElementById(id);
   const NAMES=['Новичок','Оператор','Инженер','Архитектор','Мастер потока','Легенда','Повелитель волн','Ас прилива','Бессмертный'];
   const SAVE='volna-surge-v1';
-  const def={tokens:150,minutes:24,level:1,xp:0,best:0,streak:1,chestDay:'',prest:0,energy:5,energyTs:0,squad:'',adCount:0,runs:0,exch:0,taskDone:{},comboDay:'',
+  // Минут в локальном состоянии нет: минуты общие, их отдаёт сервер (/v1/bonus/state).
+  const def={tokens:150,minutes:null,rev:0,level:1,xp:0,best:0,streak:1,chestDay:'',prest:0,energy:5,energyTs:0,squad:'',adCount:0,runs:0,exch:0,taskDone:{},comboDay:'',taskDay:'',dayAds:0,dayRuns:0,dayExch:0,
              up:{zone:0,speed:0,mult:0,shield:0}};
   let S=Object.assign({},def,JSON.parse(localStorage.getItem(SAVE)||'{}'));
   S.up=Object.assign({},def.up,S.up||{});
+  S.minutes=null; // старое локальное значение минут больше не показываем
   const save=()=>{try{localStorage.setItem(SAVE,JSON.stringify(S));}catch(e){} try{schedulePush();}catch(e){} };
   // ---- Сервер: профиль игры изолирован (game=volna), минуты — общий счёт Гатики ----
   const API='https://api.gatika.ru:8443';
   const GAME='volna';
   const TG_INIT=(function(){try{return (window.Telegram&&window.Telegram.WebApp&&window.Telegram.WebApp.initData)||(sessionStorage.getItem('gg_tg_init')||'');}catch(e){return '';}})();
+  const TG_USER=(function(){try{var u=window.Telegram&&window.Telegram.WebApp&&window.Telegram.WebApp.initDataUnsafe&&window.Telegram.WebApp.initDataUnsafe.user;if(u&&u.id)return u;if(!TG_INIT)return null;var p=new URLSearchParams(TG_INIT);return JSON.parse(p.get('user')||'null');}catch(e){return null;}})();
   const DEVICE_UID=(function(){try{var raw=(window.Telegram&&window.Telegram.WebApp&&window.Telegram.WebApp.initDataUnsafe&&window.Telegram.WebApp.initDataUnsafe.start_param)||'';if(!raw){try{raw=sessionStorage.getItem('gg_start')||'';}catch(e2){}} if(!raw&&location.hash.length>1){raw=new URLSearchParams(location.hash.slice(1)).get('tgWebAppStartParam')||'';}var u=String(raw).toLowerCase();if(!/^[0-9a-f]{64}$/.test(u)){try{var sv=String(localStorage.getItem('gatika-play-device-uid')||'').toLowerCase();if(/^[0-9a-f]{64}$/.test(sv))u=sv;}catch(e3){}}return /^[0-9a-f]{64}$/.test(u)?u:'';}catch(e){return '';}})();
-  let synced=false, pushAt=0, pushTimer=0, lastPushed='';
-  function progressSnapshot(){return {tokens:S.tokens,up:S.up,level:S.level,xp:S.xp,best:S.best,prest:S.prest,streak:S.streak};}
-  function progressSig(){return JSON.stringify(progressSnapshot());}
-  function schedulePush(){ if(!TG_INIT||!synced) return; var now=Date.now(); if(now-pushAt>=1500){pushAt=now;pushProfile();} else if(!pushTimer){pushTimer=setTimeout(function(){pushTimer=0;pushAt=Date.now();pushProfile();},1500-(now-pushAt));} }
-  async function pushProfile(){ if(!TG_INIT||!synced) return; var sig=progressSig(); if(sig===lastPushed) return; try{ var r=await fetch(API+'/v1/bonus/profile',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({game:GAME,initData:TG_INIT,uid:DEVICE_UID||undefined,profile:progressSnapshot(),lastSeen:Date.now()})}); if(r.ok) lastPushed=sig; }catch(e){} }
-  async function pullProfile(){ if(!TG_INIT){synced=true;return;} try{ var r=await fetch(API+'/v1/bonus/profile?game='+GAME+'&initData='+encodeURIComponent(TG_INIT)+(DEVICE_UID?('&uid='+DEVICE_UID):'')); var j= await r.json(); if(j&&j.profile&&typeof j.profile==='object'){ var p=j.profile; if(typeof p.tokens==='number')S.tokens=p.tokens; if(p.up&&typeof p.up==='object'){for(var k in S.up){if(typeof p.up[k]==='number')S.up[k]=p.up[k];}} ['level','xp','best','prest','streak'].forEach(function(f){if(typeof p[f]==='number')S[f]=p[f];}); try{localStorage.setItem(SAVE,JSON.stringify(S));}catch(e){} paint(); if(typeof renderShop==='function')renderShop(); } lastPushed=progressSig(); synced=true; }catch(e){ synced=true; } }
-  async function pullMinutes(){ if(!DEVICE_UID) return; try{ var r=await fetch(API+'/v1/bonus/state?uid='+DEVICE_UID); var j= await r.json(); if(j&&typeof j.remainingMin==='number'){ S.minutes=j.remainingMin; try{localStorage.setItem(SAVE,JSON.stringify(S));}catch(e){} paint(); } }catch(e){} }
-  async function exServer(){ try{ var tx='v'+Date.now().toString(36)+Math.random().toString(36).slice(2,8); var b={initData:TG_INIT,tx:tx}; if(DEVICE_UID)b.uid=DEVICE_UID; var r=await fetch(API+'/v1/bonus/game',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)}); return r.ok?await r.json():null; }catch(e){return null;} }
+  // Один счёт минут на все игры и приложение: ключ устройства или Telegram ID.
+  const ACCOUNT_UID=(TG_INIT&&TG_USER)?(DEVICE_UID||('tg:'+TG_USER.id)):DEVICE_UID;
+  // Профиль синхронизируем, если есть подпись Telegram ИЛИ ключ устройства.
+  const HAS_AUTH=!!(TG_INIT||DEVICE_UID);
+  let synced=false, pushAt=0, pushTimer=0, lastPushed='', pulling=false;
+  function profileSnapshot(){return {tokens:S.tokens,up:S.up,level:S.level,xp:S.xp,best:S.best,prest:S.prest,streak:S.streak,energy:S.energy,energyTs:S.energyTs,chestDay:S.chestDay,runs:S.runs,exch:S.exch,taskDone:S.taskDone,comboDay:S.comboDay,adCount:S.adCount,squad:S.squad,taskDay:S.taskDay,dayAds:S.dayAds,dayRuns:S.dayRuns,dayExch:S.dayExch};}
+  function progressSig(){return JSON.stringify(profileSnapshot());}
+  function applyProfile(p){
+    if(!p||typeof p!=='object')return;
+    if(typeof p.tokens==='number')S.tokens=p.tokens;
+    if(p.up&&typeof p.up==='object'){for(var k in S.up){if(typeof p.up[k]==='number')S.up[k]=p.up[k];}}
+    ['level','xp','best','prest','streak','energy','energyTs','runs','exch','adCount','dayAds','dayRuns','dayExch'].forEach(function(f){if(typeof p[f]==='number')S[f]=p[f];});
+    ['chestDay','comboDay','squad','taskDay'].forEach(function(f){if(typeof p[f]==='string')S[f]=p[f];});
+    if(p.taskDone&&typeof p.taskDone==='object'){for(var t in p.taskDone){if(p.taskDone[t])S.taskDone[t]=p.taskDone[t];}}
+  }
+  function persistLocal(){try{localStorage.setItem(SAVE,JSON.stringify(S));}catch(e){}}
+  function schedulePush(){ if(!HAS_AUTH||!synced) return; var now=Date.now(); if(now-pushAt>=1500){pushAt=now;pushProfile();} else if(!pushTimer){pushTimer=setTimeout(function(){pushTimer=0;pushAt=Date.now();pushProfile();},1500-(now-pushAt));} }
+  async function pushProfile(){
+    if(!HAS_AUTH||!synced) return;
+    var sig=progressSig(); if(sig===lastPushed) return;
+    var rv=Date.now();
+    var body={game:GAME,profile:profileSnapshot(),lastSeen:rv};
+    if(TG_INIT)body.initData=TG_INIT;
+    if(DEVICE_UID)body.uid=DEVICE_UID;
+    try{
+      var r=await fetch(API+'/v1/bonus/profile',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+      if(!r.ok)return;
+      var j=await r.json().catch(function(){return null;});
+      if(j&&j.accepted===false&&j.profile&&typeof j.profile==='object'){
+        // Сервер новее: берём его профиль, свой не навязываем.
+        applyProfile(j.profile); S.rev=Number(j.lastSeen)||0; lastPushed=progressSig(); persistLocal(); paint(); if(typeof renderShop==='function')renderShop(); return;
+      }
+      if(j&&j.ok){ S.rev=Number(j.lastSeen)||rv; lastPushed=sig; persistLocal(); }
+    }catch(e){}
+  }
+  async function pullProfile(initial){
+    if(!HAS_AUTH){synced=true;return;}
+    if(pulling)return; pulling=true;
+    var ok=false, tries=initial?3:1;
+    for(var a=0;a<tries&&!ok;a++){
+      try{
+        var q=[]; if(GAME)q.push('game='+GAME); if(TG_INIT)q.push('initData='+encodeURIComponent(TG_INIT)); if(DEVICE_UID)q.push('uid='+DEVICE_UID);
+        var r=await fetch(API+'/v1/bonus/profile?'+q.join('&'),{cache:'no-store'});
+        if(!r.ok) throw new Error('http '+r.status);
+        var j=await r.json(); ok=true;
+        var hasSrv=j&&j.profile&&typeof j.profile==='object';
+        if(hasSrv){
+          var localRev=Number(S.rev)||0, serverRev=Number(j.lastSeen)||0;
+          // На старте с пустой версией сервер главнее; иначе — у кого версия новее.
+          var adopt=(localRev===0)?true:(serverRev>localRev);
+          if(adopt){ applyProfile(j.profile); S.rev=Math.max(serverRev,localRev); lastPushed=progressSig(); persistLocal(); paint(); if(typeof renderShop==='function')renderShop(); }
+        } else if(initial){ lastPushed=''; }
+      }catch(e){ if(initial&&a<tries-1) await new Promise(function(z){setTimeout(z,1500);}); }
+    }
+    pulling=false;
+    if(ok){ synced=true; if(initial&&lastPushed==='') pushProfile(); }
+    else if(initial){ setTimeout(function(){ if(!synced) pullProfile(true); },6000); }
+  }
+  async function pullMinutes(){ if(!ACCOUNT_UID) return; try{ var r=await fetch(API+'/v1/bonus/state?uid='+encodeURIComponent(ACCOUNT_UID),{cache:'no-store'}); var j=await r.json(); if(j&&typeof j.remainingMin==='number'){ S.minutes=j.remainingMin; paint(); } }catch(e){} }
+  async function exServer(){ if(!TG_INIT&&!DEVICE_UID) return null; try{ var tx='v'+Date.now().toString(36)+Math.random().toString(36).slice(2,8); var b={tx:tx}; if(TG_INIT)b.initData=TG_INIT; if(DEVICE_UID)b.uid=DEVICE_UID; var r=await fetch(API+'/v1/bonus/game',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)}); return r.ok?await r.json():null; }catch(e){return null;} }
 
   const fmt=n=>n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e4?(n/1e3).toFixed(1)+'K':String(n);
   const xpNeed=()=>100+(S.level-1)*120;
@@ -284,7 +339,7 @@
   function regenEnergy(){ if(S.energy>=ENERGY_MAX){S.energyTs=Date.now();return;} const now=Date.now(); if(!S.energyTs)S.energyTs=now; while(S.energy<ENERGY_MAX && now-S.energyTs>=ENERGY_MS){S.energy++;S.energyTs+=ENERGY_MS;} if(S.energy>=ENERGY_MAX)S.energyTs=Date.now(); }
   function paint(){
     regenEnergy();
-    $('tok').textContent=fmt(S.tokens); $('mins').textContent=S.minutes;
+    $('tok').textContent=fmt(S.tokens); $('mins').textContent=(S.minutes==null?'—':S.minutes);
     $('en').textContent=S.energy; $('energyPill').style.opacity=S.energy>0?1:.5;
     $('lvName').textContent=NAMES[Math.min(NAMES.length-1,S.level-1)];
     $('lvNum').textContent='ур.'+S.level; $('lvBar').style.width=Math.min(100,S.xp/xpNeed()*100)+'%';
@@ -295,7 +350,7 @@
   function playAd(){return new Promise(res=>{const ov=$('adOv');ov.classList.add('on');let pct=0,part=0;$('adState').textContent='Загрузка ролика…';$('adSeg').querySelectorAll('i').forEach(i=>i.classList.remove('on'));
     const t=setInterval(()=>{pct=Math.min(100,pct+5);const np=Math.min(3,Math.floor(pct/34)+1);if(np!==part){part=np;$('adSeg').querySelectorAll('i').forEach((i,k)=>i.classList.toggle('on',k<part));$('adState').textContent='Ролик '+part+'/3';}
       $('adBar').textContent='Реклама '+pct+'%';$('adTime').textContent=Math.max(0,Math.ceil((100-pct)/20))+' с';
-      if(pct>=100){clearInterval(t);$('adState').textContent='Готово';$('adBar').textContent='Реклама засчитана';setTimeout(()=>{ov.classList.remove('on');S.adCount=(S.adCount||0)+1;save();res();},420);}},55);});}
+      if(pct>=100){clearInterval(t);$('adState').textContent='Готово';$('adBar').textContent='Реклама засчитана';setTimeout(()=>{ov.classList.remove('on');S.adCount=(S.adCount||0)+1;rollDay();S.dayAds=(S.dayAds||0)+1;save();res();},420);}},55);});}
   let rwT=0;
   function reward(t,s,ic){$('rwIc').textContent=ic||'✓';$('rwT').textContent=t;$('rwS').textContent=s||'';$('rw').classList.add('on');clearTimeout(rwT);rwT=setTimeout(()=>$('rw').classList.remove('on'),5200);}
   $('rwOk').onclick=()=>{clearTimeout(rwT);$('rw').classList.remove('on');};
@@ -420,7 +475,7 @@
   $('takeBtn').onclick=()=>grantRun(1);
   $('x2Btn').onclick=async()=>{$('x2Btn').disabled=true;await playAd();grantRun(2);$('x2Btn').disabled=false;};
   function grantRun(mult){
-    const got=Math.round(rune.score*mult);S.runs=(S.runs||0)+1;S.tokens+=got;if(rune.score>S.best)S.best=rune.score;save();paint();
+    const got=Math.round(rune.score*mult);rollDay();S.dayRuns=(S.dayRuns||0)+1;S.runs=(S.runs||0)+1;S.tokens+=got;if(rune.score>S.best)S.best=rune.score;save();paint();
     reward(mult>1?'Забег ×2':'Забег забран','+'+fmt(got)+' токенов · приливов: '+rune.surgeCount,mult>1?'⚡':'🌊');
     $('resCard').style.display='none';setAct('start');
     $('score').textContent='0';$('comboLbl').textContent='×1';$('comboLbl').classList.remove('hot');$('accLbl').textContent='точность —';updateFlow();
@@ -452,17 +507,82 @@
     for(let i=1;i<=7;i++){const d=document.createElement('div');d.className='dot'+(i<S.streak?' on':'')+(i===S.streak&&!opened?' today':'')+(opened&&i===S.streak?' on':'');d.textContent=(i<S.streak||(opened&&i===S.streak))?'✓':i;el.appendChild(d);}
     $('chestSub').textContent=(S.streak>1?'серия '+S.streak+' · ':'')+(opened?'открыт, до завтра':'сегодня не открыт');$('chestBtn').textContent=opened?'Открыт · завтра снова':'Открыть сундук';$('chestBtn').disabled=opened;}
   $('chestBtn').onclick=async()=>{if(S.chestDay===today())return;$('chestBtn').disabled=true;await playAd();
-    const m=1+Math.min(6,S.streak)*0.5;const pool=[{t:'+'+(300*m|0)+' ток',f:()=>S.tokens+=300*m|0},{t:'+'+(150*m|0)+' ток',f:()=>S.tokens+=150*m|0},{t:'+10 мин',f:()=>S.minutes+=10},{t:'+1 щит',f:()=>S.up.shield=(S.up.shield||0)+1}];
+    const m=1+Math.min(6,S.streak)*0.5;const pool=[{t:'+'+(300*m|0)+' ток',f:()=>S.tokens+=300*m|0},{t:'+'+(150*m|0)+' ток',f:()=>S.tokens+=150*m|0},{t:'+1 энергия',f:()=>S.energy=Math.min(ENERGY_MAX,S.energy+1)},{t:'+1 щит',f:()=>S.up.shield=(S.up.shield||0)+1}];
     const r=pool[Math.floor(Math.random()*pool.length)];S.tokens+=100;r.f();if(S.streak<7)S.streak++;S.chestDay=today();save();paint();paintStreak();reward('Сундук открыт!','+100 ток · '+r.t,'🎁');};
   $('enBtn').onclick=async()=>{if(S.energy>=ENERGY_MAX){paint();return;}$('enBtn').disabled=true;await playAd();S.energy=Math.min(ENERGY_MAX,S.energy+1);save();paint();$('enBtn').disabled=false;reward('+1 энергия','Забег доступен','⚡');};
-  $('exBtn').onclick=async()=>{if(S.tokens<500)return reward('Не хватает','500 токенов — набей в «Волне»','⚠️');$('exBtn').disabled=true;await playAd();S.tokens-=500;S.exch=(S.exch||0)+1;save();paint();var j=TG_INIT?await exServer():null;if(j&&typeof j.remainingMin==='number'){S.minutes=j.remainingMin;}else{S.minutes+=5;}save();paint();$('exBtn').disabled=false;reward('Обмен подтверждён','+5 премиум-минут в Гатику','🎉');};
+  $('exBtn').onclick=async()=>{if(S.tokens<500)return reward('Не хватает','500 токенов — набей в «Волне»','⚠️');if(!ACCOUNT_UID)return reward('Нет связи','Открой игру из Telegram или приложения Гатика','⚠️');$('exBtn').disabled=true;await playAd();var j=await exServer();if(j&&typeof j.remainingMin==='number'){S.tokens-=500;rollDay();S.dayExch=(S.dayExch||0)+1;S.exch=(S.exch||0)+1;S.minutes=j.remainingMin;save();paint();reward('Обмен подтверждён','+5 премиум-минут в Гатику','🎉');}else{reward('Обмен не прошёл','Сервер не ответил — токены остались','⚠️');}$('exBtn').disabled=false;};
+
+  // ---- рейтинг, задания дня, ежедневные кнопки (блоки разметки) ----
+  function dayKey(){const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();}
+  // Смена дня: дневные счётчики заданий начинаются с нуля.
+  function rollDay(){const t=dayKey(); if(S.taskDay!==t){S.taskDay=t;S.dayAds=0;S.dayRuns=0;S.dayExch=0;}}
+  function initRate(){
+    try{ const d=new Date(); const st=new Date(d.getFullYear(),0,1); const wk=Math.ceil(((d-st)/86400000+st.getDay()+1)/7); $('seasonLbl').textContent='сезон '+wk; }catch(e){}
+  }
+  function renderBoard(){
+    const el=$('board'); if(!el)return;
+    const bots=[{n:'Прилив',s:12400},{n:'Маяк',s:8600},{n:'Кит',s:5200},{n:'Штиль',s:2100}];
+    const rows=[{n:'Ты',s:S.best||0,me:true}].concat(bots).sort((a,b)=>b.s-a.s);
+    el.innerHTML=rows.map((r,i)=>'<div class="row" style="padding:7px 0;border-bottom:1px solid var(--line)"><div>'+(i+1)+'. '+r.n+'</div><div><b>'+fmt(r.s)+'</b></div></div>').join('');
+    if($('squadName'))$('squadName').textContent=S.squad?('сквад «'+S.squad+'»'):'Ты один';
+    if($('squadSub'))$('squadSub').textContent=S.squad?'общий зачёт сквада':'объединяйся — выше в топе, общие бонусы';
+    if($('squadBtn'))$('squadBtn').textContent=S.squad?'Выйти':'Вступить';
+  }
+  const TASKS=[
+    {id:'ads',n:'Посмотреть 5 роликов',goal:5,rew:150,get:()=>S.dayAds||0},
+    {id:'runs',n:'Сыграть 10 забегов',goal:10,rew:120,get:()=>S.dayRuns||0},
+    {id:'ex',n:'Обменять минуты 3 раза',goal:3,rew:200,get:()=>S.dayExch||0},
+  ];
+  function renderTasks(){
+    const el=$('tasks'); if(!el)return;
+    rollDay();
+    el.innerHTML=TASKS.map(t=>{
+      const cur=Math.min(t.goal,t.get()), done=S.taskDone&&S.taskDone[t.id]===S.taskDay, full=cur>=t.goal;
+      const label=done?'Получено':(full?'Забрать':cur+' / '+t.goal);
+      const cls=done?'ghost':(full?'blue':'ghost');
+      return '<div class="row" style="padding:7px 0;border-bottom:1px solid var(--line)"><div><div>'+t.n+'</div><div class="s muted">+'+t.rew+' токенов</div></div><button class="btn '+cls+'" data-task="'+t.id+'" style="width:auto;white-space:nowrap" '+((done||!full)?'disabled':'')+'>'+label+'</button></div>';
+    }).join('');
+    el.querySelectorAll('button[data-task]').forEach(b=>{
+      b.onclick=()=>{
+        const t=TASKS.find(x=>x.id===b.dataset.task); if(!t)return;
+        rollDay();
+        if(S.taskDone[t.id]===S.taskDay||t.get()<t.goal)return;
+        S.taskDone[t.id]=S.taskDay; S.tokens+=t.rew; save(); paint(); renderTasks();
+        reward('Задание дня','+'+t.rew+' токенов','✅');
+      };
+    });
+  }
+  function initBonusExtra(){
+    try{
+      if($('squadBtn'))$('squadBtn').onclick=()=>{
+        if(S.squad){S.squad='';} else { const n=prompt('Название сквада',''); if(!n)return; S.squad=String(n).slice(0,20); }
+        save(); renderBoard();
+      };
+      if($('refBtn'))$('refBtn').onclick=()=>{
+        const base='https://t.me/GatikaGames_bot/volna';
+        const url=DEVICE_UID?(base+'?startapp='+DEVICE_UID):base;
+        try{ navigator.clipboard.writeText(url); }catch(e){}
+        reward('Ссылка-приглашение',url,'🔗');
+      };
+      if($('comboBtn'))$('comboBtn').onclick=async ()=>{
+        rollDay();
+        if(S.comboDay===dayKey()){ reward('Уже получено','Комбо дня — завтра снова','⏳'); return; }
+        $('comboBtn').disabled=true; await playAd();
+        S.comboDay=dayKey(); S.tokens+=200; save(); paint();
+        if($('comboSub'))$('comboSub').textContent='получено сегодня · завтра снова';
+        $('comboBtn').disabled=false;
+        reward('Комбо дня','+200 токенов','🔑');
+      };
+      if($('comboSub')&&S.comboDay===dayKey())$('comboSub').textContent='получено сегодня · завтра снова';
+    }catch(e){}
+  }
 
   // ---- tabs ----
   function openTab(name){document.querySelectorAll('.tabbar div').forEach(x=>x.classList.toggle('on',x.dataset.tab===name));document.querySelectorAll('.view').forEach(x=>x.classList.remove('on'));$('v-'+name).classList.add('on');if(name==='up')renderShop();if(name==='rate')renderBoard();if(name==='bonus'){paintStreak();renderTasks();}}
   document.querySelectorAll('.tabbar div').forEach(t=>t.onclick=()=>openTab(t.dataset.tab));
 
   // ---- init ----
-  paint();renderShop();paintStreak();updateFlow();initRate();renderBoard();initBonusExtra();renderTasks();try{pullProfile();}catch(e){} try{pullMinutes();}catch(e){} setInterval(function(){try{pullMinutes();}catch(e){}},60000);
+  paint();renderShop();paintStreak();updateFlow();initRate();renderBoard();initBonusExtra();renderTasks();try{pullProfile(true);}catch(e){} try{pullMinutes();}catch(e){} setInterval(function(){try{pullMinutes();}catch(e){}},60000); setInterval(function(){ if(synced) pullProfile(false); },2500);
   if((location.search||'').indexOf('surge=1')>=0){ try{ startRun(); setTimeout(function(){ if(rune){ rune.score=4280; rune.combo=12; rune.flow=100; document.getElementById('score').textContent=rune.score; document.getElementById('comboLbl').textContent='×12'; document.getElementById('comboLbl').classList.add('hot'); updateFlow(); triggerSurge(); } }, 450); }catch(e){} }
   (function(){function hh(){var h=(location.hash||'').replace('#','');if(['game','up','rate','bonus'].indexOf(h)>=0)openTab(h);}window.addEventListener('hashchange',hh);})();
 })();
