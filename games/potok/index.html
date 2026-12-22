@@ -269,18 +269,23 @@
 <script>
 (function(){
   var w=window.Telegram&&window.Telegram.WebApp;
-  var init=(w&&w.initData)||''; try{ if(!init) init=sessionStorage.getItem('gg_tg_init')||''; }catch(e){}
-  var dev=''; try{ var sp=(w&&w.initDataUnsafe&&w.initDataUnsafe.start_param)||sessionStorage.getItem('gg_start')||localStorage.getItem('gatika-play-device-uid')||''; if(/^[0-9a-f]{64}$/.test(String(sp).toLowerCase())) dev=String(sp).toLowerCase(); }catch(e){}
-  var API='https://api.gatika.ru:8443';
+  function readInit(){ try{ var i=(window.Telegram&&window.Telegram.WebApp&&window.Telegram.WebApp.initData)||''; if(!i) i=sessionStorage.getItem('gg_tg_init')||''; return i||''; }catch(e){ return ''; } }
+  function readDev(){ try{ var ww=window.Telegram&&window.Telegram.WebApp; var sp=(ww&&ww.initDataUnsafe&&ww.initDataUnsafe.start_param)||sessionStorage.getItem('gg_start')||localStorage.getItem('gatika-play-device-uid')||''; var s=String(sp).toLowerCase(); return /^[0-9a-f]{64}$/.test(s)?s:''; }catch(e){ return ''; } }
+  var API='https://api.gatika.ru:8443'; var GAME='';
   var ico=document.getElementById('syncIco'),txt=document.getElementById('syncTxt'),sub=document.getElementById('syncSub'),btn=document.getElementById('syncOk'),gate=document.getElementById('syncGate');
-  if(!gate)return;
-  function done(ok){ ico.textContent=ok?'✅':'⚠️'; txt.textContent=ok?'Данные синхронизированы':'Офлайн-режим'; sub.textContent=ok?'можно играть':'сервер недоступен'; btn.style.display='inline-block'; }
-  btn.onclick=function(){ gate.style.display='none'; };
-  if(!init){ done(false); return; }
-  var url=API+'/v1/bonus/profile?initData='+encodeURIComponent(init)+(dev?'&uid='+dev:'');
-  function attempt(n){ fetch(url,{cache:'no-store'}).then(function(r){ if(r.ok) done(true); else if(n>0) setTimeout(function(){attempt(n-1);},1200); else done(false); }).catch(function(){ if(n>0) setTimeout(function(){attempt(n-1);},1200); else done(false); }); }
-  if(!init){ var t=0, iv=setInterval(function(){ t++; var w2=window.Telegram&&window.Telegram.WebApp; var i2=(w2&&w2.initData)||''; try{ if(!i2) i2=sessionStorage.getItem('gg_tg_init')||''; }catch(e){} if(i2){ clearInterval(iv); done; var u2=url.replace(/initData=[^&]*/, 'initData='+encodeURIComponent(i2)); fetch(u2,{cache:'no-store'}).then(function(r){done(r.ok);}).catch(function(){done(false);}); } else if(t>=6){ clearInterval(iv); done(false); } },500); return; }
-  attempt(2);
+  if(!gate) return;
+  var ok=false;
+  function show(){ ico.textContent='⏳'; txt.textContent='Синхронизация данных…'; sub.textContent='сверяем профиль с сервером'; btn.style.display='none'; }
+  function success(){ ok=true; ico.textContent='✅'; txt.textContent='Данные синхронизированы'; sub.textContent='можно играть'; btn.textContent='Играть ▶'; btn.style.display='inline-block'; }
+  function fail(){ ok=false; ico.textContent='⛔'; txt.textContent='Нет связи с сервером'; sub.textContent='без связи реклама и минуты недоступны — проверь соединение'; btn.textContent='Повторить'; btn.style.display='inline-block'; }
+  function run(n){
+    var init=readInit(), dev=readDev();
+    if(!init){ if(n>0){ setTimeout(function(){run(n-1);},800); return; } fail(); return; }
+    var url=API+'/v1/bonus/profile?'+(GAME?('game='+GAME+'&'):'')+'initData='+encodeURIComponent(init)+(dev?('&uid='+dev):'');
+    fetch(url,{cache:'no-store'}).then(function(r){ if(r.ok) success(); else if(n>0) setTimeout(function(){run(n-1);},1200); else fail(); }).catch(function(){ if(n>0) setTimeout(function(){run(n-1);},1200); else fail(); });
+  }
+  btn.onclick=function(){ if(ok){ gate.style.display='none'; } else { show(); run(3); } };
+  show(); run(3);
 })();
 </script>
 
