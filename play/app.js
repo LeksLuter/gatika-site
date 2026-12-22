@@ -250,6 +250,7 @@ async function pushProfile() {
   try {
     const body = { profile: profileSnapshot(), lastSeen: rev };
     if (TG_INIT) body.initData = TG_INIT; else body.uid = PROFILE_UID;
+    if (TG_INIT && DEVICE_UID) body.uid = DEVICE_UID;
     const r = await apiPost('/v1/bonus/profile', body);
     if (r && (r.ok || r.accepted)) { S.rev = rev; lastPushedSig = sig; }
   } catch (e) {}
@@ -265,9 +266,10 @@ async function pullProfile(initial) {
   const tries = initial ? 3 : 1;
   for (let attempt = 0; attempt < tries && !ok; attempt++) {
     try {
-      const q = TG_INIT
+      let q = TG_INIT
         ? ('initData=' + encodeURIComponent(TG_INIT))
         : ('uid=' + encodeURIComponent(PROFILE_UID));
+      if (TG_INIT && DEVICE_UID) q += '&uid=' + encodeURIComponent(DEVICE_UID);
       const r = await apiGet('/v1/bonus/profile?' + q);
       ok = true;
       if (r && r.profile && typeof r.profile === 'object') {

@@ -272,8 +272,8 @@
   function progressSnapshot(){return {tokens:S.tokens,up:S.up,level:S.level,xp:S.xp,best:S.best,prest:S.prest,streak:S.streak};}
   function progressSig(){return JSON.stringify(progressSnapshot());}
   function schedulePush(){ if(!TG_INIT||!synced) return; var now=Date.now(); if(now-pushAt>=1500){pushAt=now;pushProfile();} else if(!pushTimer){pushTimer=setTimeout(function(){pushTimer=0;pushAt=Date.now();pushProfile();},1500-(now-pushAt));} }
-  async function pushProfile(){ if(!TG_INIT||!synced) return; var sig=progressSig(); if(sig===lastPushed) return; try{ var r=await fetch(API+'/v1/bonus/profile',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({game:GAME,initData:TG_INIT,profile:progressSnapshot(),lastSeen:Date.now()})}); if(r.ok) lastPushed=sig; }catch(e){} }
-  async function pullProfile(){ if(!TG_INIT){synced=true;return;} try{ var r=await fetch(API+'/v1/bonus/profile?game='+GAME+'&initData='+encodeURIComponent(TG_INIT)); var j= await r.json(); if(j&&j.profile&&typeof j.profile==='object'){ var p=j.profile; if(typeof p.tokens==='number')S.tokens=p.tokens; if(p.up&&typeof p.up==='object'){for(var k in S.up){if(typeof p.up[k]==='number')S.up[k]=p.up[k];}} ['level','xp','best','prest','streak'].forEach(function(f){if(typeof p[f]==='number')S[f]=p[f];}); try{localStorage.setItem(SAVE,JSON.stringify(S));}catch(e){} paint(); if(typeof renderShop==='function')renderShop(); } lastPushed=progressSig(); synced=true; }catch(e){ synced=true; } }
+  async function pushProfile(){ if(!TG_INIT||!synced) return; var sig=progressSig(); if(sig===lastPushed) return; try{ var r=await fetch(API+'/v1/bonus/profile',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({game:GAME,initData:TG_INIT,uid:DEVICE_UID||undefined,profile:progressSnapshot(),lastSeen:Date.now()})}); if(r.ok) lastPushed=sig; }catch(e){} }
+  async function pullProfile(){ if(!TG_INIT){synced=true;return;} try{ var r=await fetch(API+'/v1/bonus/profile?game='+GAME+'&initData='+encodeURIComponent(TG_INIT)+(DEVICE_UID?('&uid='+DEVICE_UID):'')); var j= await r.json(); if(j&&j.profile&&typeof j.profile==='object'){ var p=j.profile; if(typeof p.tokens==='number')S.tokens=p.tokens; if(p.up&&typeof p.up==='object'){for(var k in S.up){if(typeof p.up[k]==='number')S.up[k]=p.up[k];}} ['level','xp','best','prest','streak'].forEach(function(f){if(typeof p[f]==='number')S[f]=p[f];}); try{localStorage.setItem(SAVE,JSON.stringify(S));}catch(e){} paint(); if(typeof renderShop==='function')renderShop(); } lastPushed=progressSig(); synced=true; }catch(e){ synced=true; } }
   async function pullMinutes(){ if(!DEVICE_UID) return; try{ var r=await fetch(API+'/v1/bonus/state?uid='+DEVICE_UID); var j= await r.json(); if(j&&typeof j.remainingMin==='number'){ S.minutes=j.remainingMin; try{localStorage.setItem(SAVE,JSON.stringify(S));}catch(e){} paint(); } }catch(e){} }
   async function exServer(){ try{ var tx='v'+Date.now().toString(36)+Math.random().toString(36).slice(2,8); var b={initData:TG_INIT,tx:tx}; if(DEVICE_UID)b.uid=DEVICE_UID; var r=await fetch(API+'/v1/bonus/game',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)}); return r.ok?await r.json():null; }catch(e){return null;} }
 
@@ -467,5 +467,29 @@
   (function(){function hh(){var h=(location.hash||'').replace('#','');if(['game','up','rate','bonus'].indexOf(h)>=0)openTab(h);}window.addEventListener('hashchange',hh);})();
 })();
 </script>
+<div id="syncGate" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 30%,#1a0838,#05030a);color:#fff;font-family:system-ui,-apple-system,Segoe UI,Arial">
+  <div style="text-align:center;max-width:330px;padding:24px">
+    <div id="syncIco" style="font-size:44px;line-height:1">⏳</div>
+    <div id="syncTxt" style="font-weight:900;font-size:18px;margin:12px 0 6px">Синхронизация данных…</div>
+    <div id="syncSub" style="color:#b6abd8;font-size:13px;line-height:1.4">сверяем профиль с сервером</div>
+    <button id="syncOk" style="display:none;margin-top:18px;border:0;border-radius:14px;padding:14px 22px;font-weight:900;font-size:16px;color:#04120a;background:linear-gradient(135deg,#22d3ee,#8b5cf6);cursor:pointer">Играть ▶</button>
+  </div>
+</div>
+<script>
+(function(){
+  var w=window.Telegram&&window.Telegram.WebApp;
+  var init=(w&&w.initData)||''; try{ if(!init) init=sessionStorage.getItem('gg_tg_init')||''; }catch(e){}
+  var dev=''; try{ var sp=(w&&w.initDataUnsafe&&w.initDataUnsafe.start_param)||sessionStorage.getItem('gg_start')||localStorage.getItem('gatika-play-device-uid')||''; if(/^[0-9a-f]{64}$/.test(String(sp).toLowerCase())) dev=String(sp).toLowerCase(); }catch(e){}
+  var API='https://api.gatika.ru:8443';
+  var ico=document.getElementById('syncIco'),txt=document.getElementById('syncTxt'),sub=document.getElementById('syncSub'),btn=document.getElementById('syncOk'),gate=document.getElementById('syncGate');
+  if(!gate)return;
+  function done(ok){ ico.textContent=ok?'✅':'⚠️'; txt.textContent=ok?'Данные синхронизированы':'Офлайн-режим'; sub.textContent=ok?'можно играть':'сервер недоступен — прогресс локальный'; btn.style.display='inline-block'; }
+  btn.onclick=function(){ gate.style.display='none'; };
+  if(!init){ done(false); return; }
+  var url=API+'/v1/bonus/profile?game=volna&initData='+encodeURIComponent(init)+(dev?'&uid='+dev:'');
+  fetch(url,{cache:'no-store'}).then(function(r){ done(r.ok); }).catch(function(){ done(false); });
+})();
+</script>
+
 </body>
 </html>

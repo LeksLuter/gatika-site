@@ -258,5 +258,29 @@
   }catch(e){load();}
 })();
 </script>
+<div id="syncGate" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 30%,#0a1a12,#050a07);color:#fff;font-family:system-ui,-apple-system,Segoe UI,Arial">
+  <div style="text-align:center;max-width:330px;padding:24px">
+    <div id="syncIco" style="font-size:44px;line-height:1">⏳</div>
+    <div id="syncTxt" style="font-weight:900;font-size:18px;margin:12px 0 6px">Синхронизация данных…</div>
+    <div id="syncSub" style="color:#8ea69a;font-size:13px;line-height:1.4">сверяем профиль с сервером</div>
+    <button id="syncOk" style="display:none;margin-top:18px;border:0;border-radius:14px;padding:14px 22px;font-weight:900;font-size:16px;color:#04120a;background:#35e07d;cursor:pointer">Играть ▶</button>
+  </div>
+</div>
+<script>
+(function(){
+  var w=window.Telegram&&window.Telegram.WebApp;
+  var init=(w&&w.initData)||''; try{ if(!init) init=sessionStorage.getItem('gg_tg_init')||''; }catch(e){}
+  var dev=''; try{ var sp=(w&&w.initDataUnsafe&&w.initDataUnsafe.start_param)||sessionStorage.getItem('gg_start')||localStorage.getItem('gatika-play-device-uid')||''; if(/^[0-9a-f]{64}$/.test(String(sp).toLowerCase())) dev=String(sp).toLowerCase(); }catch(e){}
+  var API='https://api.gatika.ru:8443';
+  var ico=document.getElementById('syncIco'),txt=document.getElementById('syncTxt'),sub=document.getElementById('syncSub'),btn=document.getElementById('syncOk'),gate=document.getElementById('syncGate');
+  if(!gate)return;
+  function done(ok){ ico.textContent=ok?'✅':'⚠️'; txt.textContent=ok?'Данные синхронизированы':'Офлайн-режим'; sub.textContent=ok?'можно играть':'сервер недоступен'; btn.style.display='inline-block'; }
+  btn.onclick=function(){ gate.style.display='none'; };
+  if(!init){ done(false); return; }
+  var url=API+'/v1/bonus/profile?initData='+encodeURIComponent(init)+(dev?'&uid='+dev:'');
+  fetch(url,{cache:'no-store'}).then(function(r){ done(r.ok); }).catch(function(){ done(false); });
+})();
+</script>
+
 </body>
 </html>
