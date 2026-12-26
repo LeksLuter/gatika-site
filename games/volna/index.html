@@ -157,7 +157,7 @@
       <div class="logo"><b>~</b> ВОЛНА</div>
     </div>
     <div class="bal">
-      <div class="pill en" id="energyPill">⚡ <span id="en">3</span>/5</div>
+      <div class="pill en" id="energyPill">⚡ <span id="en">5</span></div>
       <div class="pill"><span id="tok">0</span> <span class="u">ток</span></div>
       <div class="pill min"><span id="mins">0</span> <span class="u">мин</span></div>
     </div>
@@ -335,17 +335,19 @@
   async function exServer(){ if(!TG_INIT&&!DEVICE_UID) return null; try{ var tx='v'+Date.now().toString(36)+Math.random().toString(36).slice(2,8); var b={tx:tx}; if(TG_INIT)b.initData=TG_INIT; if(DEVICE_UID)b.uid=DEVICE_UID; var r=await fetch(API+'/v1/bonus/game',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)}); return r.ok?await r.json():null; }catch(e){return null;} }
 
   const fmt=n=>n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e4?(n/1e3).toFixed(1)+'K':String(n);
-  const xpNeed=()=>100+(S.level-1)*120;
+  const xpNeed=()=>250+(S.level-1)*200;
   function addXp(n){S.xp+=n;while(S.xp>=xpNeed()&&S.level<99){S.xp-=xpNeed();S.level++;}}
-  const ENERGY_MAX=5, ENERGY_MS=10*60*1000; // +1 энергия каждые 10 мин
-  function regenEnergy(){ if(S.energy>=ENERGY_MAX){S.energyTs=Date.now();return;} const now=Date.now(); if(!S.energyTs)S.energyTs=now; while(S.energy<ENERGY_MAX && now-S.energyTs>=ENERGY_MS){S.energy++;S.energyTs+=ENERGY_MS;} if(S.energy>=ENERGY_MAX)S.energyTs=Date.now(); }
+  // Восстановления по таймеру нет: раз в день даём 5 бесплатных забегов,
+  // остальные — за ролик.
+  const ENERGY_DAILY=5;
+  function regenEnergy(){ const t=dayKey(); if(S.energyDay!==t||typeof S.energy!=='number'){ S.energyDay=t; S.energy=ENERGY_DAILY; } }
   function paint(){
     regenEnergy();
     $('tok').textContent=fmt(S.tokens); $('mins').textContent=(S.minutes==null?'—':S.minutes);
     $('en').textContent=S.energy; $('energyPill').style.opacity=S.energy>0?1:.5;
     $('lvName').textContent=NAMES[Math.min(NAMES.length-1,S.level-1)];
     $('lvNum').textContent='ур.'+S.level; $('lvBar').style.width=Math.min(100,S.xp/xpNeed()*100)+'%';
-    if($('enSub'))$('enSub').textContent=S.energy+' из '+ENERGY_MAX+(S.energy<ENERGY_MAX?' · +1 через '+Math.ceil((ENERGY_MS-(Date.now()-S.energyTs))/60000)+' мин':'');
+    if($('enSub'))$('enSub').textContent='бесплатно '+ENERGY_DAILY+' в день · осталось '+S.energy+' · ещё +1 за ролик';
   }
   // ---- Реклама Adsgram (модуль Reward) ----
   // Ролики показываются только внутри Telegram Mini App; награда — после досмотра.
@@ -422,7 +424,7 @@
   function pickType(w){ if(w===WAVES) return WAVE_TYPES[0]; return WAVE_TYPES[(w-1+Math.floor(Math.random()*4))%4]; }
   function setAct(st){const b=$('actBtn');if(!b)return;b.style.display='grid';if(st==='stop'){b.classList.add('live');}else{b.classList.remove('live');}}
   function startRun(){
-    if(S.energy<=0){openTab('bonus');return reward('Нет энергии','Восстанови энергию (или +1 за ролик)','⚡');}
+    if(S.energy<=0){openTab('bonus');return reward('Нет энергии','Бесплатные 5 забегов на сегодня кончились — +1 за ролик','⚡');}
     S.energy--; save(); paint();
     rune={wave:1,round:1,score:0,combo:1,hits:0,tries:0,pos:0,dir:1,active:true,zoneC:50,zoneC2:50,zw:22,flow:0,surge:0,type:pickType(1),surgeCount:0};
     $('resCard').style.display='none';setAct('stop');
@@ -525,10 +527,10 @@
   function confetti(n){const cols=['#22d3ee','#8b5cf6','#ff4d9d','#ffc53d','#7ef0ff'];for(let i=0;i<(n||8);i++){const c=document.createElement('div');c.className='cf';c.style.left=(innerWidth/2+(Math.random()*180-90))+'px';c.style.top=(innerHeight*0.42)+'px';c.style.background=cols[i%cols.length];c.style.setProperty('--dx',(Math.random()*240-120)+'px');c.style.setProperty('--dy',(Math.random()*-240-60)+'px');document.body.appendChild(c);setTimeout(()=>c.remove(),860);}}
 
   // ---- shop ----
-  const UPG={zone:{n:'Шире зона',d:l=>'+'+Math.round(22+l*2.2)+'% · ур.'+l,cost:l=>150*Math.pow(1.6,l),max:10},
-    speed:{n:'Медленнее маркер',d:l=>'−'+(l*7)+'% · ур.'+l,cost:l=>180*Math.pow(1.6,l),max:10},
-    mult:{n:'Множитель',d:l=>'×'+(1+l*0.15).toFixed(2)+' · ур.'+l,cost:l=>220*Math.pow(1.7,l),max:10},
-    shield:{n:'Щит на промах',d:l=>l+' шт',cost:l=>500*Math.pow(1.5,l),max:20}};
+  const UPG={zone:{n:'Шире зона',d:l=>'+'+Math.round(22+l*2.2)+'% · ур.'+l,cost:l=>800*Math.pow(1.7,l),max:10},
+    speed:{n:'Медленнее маркер',d:l=>'−'+(l*7)+'% · ур.'+l,cost:l=>900*Math.pow(1.7,l),max:10},
+    mult:{n:'Множитель',d:l=>'×'+(1+l*0.15).toFixed(2)+' · ур.'+l,cost:l=>1200*Math.pow(1.8,l),max:10},
+    shield:{n:'Щит на промах',d:l=>l+' шт',cost:l=>1500*Math.pow(1.6,l),max:20}};
   function renderShop(){const el=$('shop');el.innerHTML='';for(const k of Object.keys(UPG)){const u=UPG[k],lv=S.up[k]||0,cost=Math.round(u.cost(lv)),maxed=lv>=u.max,afford=S.tokens>=cost;
     const div=document.createElement('div');div.className='u';div.innerHTML='<div><div class="t">'+u.n+' <span class="lvlp">'+(maxed?'макс':'ур.'+lv)+'</span></div><div class="s">'+u.d(lv)+'</div></div>';
     const b=document.createElement('button');b.className='btn '+(maxed?'ghost':(afford?'blue':'ghost'));b.textContent=maxed?'МАКС':fmt(cost);b.disabled=maxed||!afford;
@@ -545,9 +547,9 @@
     for(let i=1;i<=7;i++){const d=document.createElement('div');d.className='dot'+(i<S.streak?' on':'')+(i===S.streak&&!opened?' today':'')+(opened&&i===S.streak?' on':'');d.textContent=(i<S.streak||(opened&&i===S.streak))?'✓':i;el.appendChild(d);}
     $('chestSub').textContent=(S.streak>1?'серия '+S.streak+' · ':'')+(opened?'открыт, до завтра':'сегодня не открыт');$('chestBtn').textContent=opened?'Открыт · завтра снова':'Открыть сундук';$('chestBtn').disabled=opened;}
   $('chestBtn').onclick=async()=>{if(S.chestDay===today())return;$('chestBtn').disabled=true;if(!await playAd()){paintStreak();return;}
-    const m=1+Math.min(6,S.streak)*0.5;const pool=[{t:'+'+(300*m|0)+' ток',f:()=>S.tokens+=300*m|0},{t:'+'+(150*m|0)+' ток',f:()=>S.tokens+=150*m|0},{t:'+1 энергия',f:()=>S.energy=Math.min(ENERGY_MAX,S.energy+1)},{t:'+1 щит',f:()=>S.up.shield=(S.up.shield||0)+1}];
+    const m=1+Math.min(6,S.streak)*0.5;const pool=[{t:'+'+(300*m|0)+' ток',f:()=>S.tokens+=300*m|0},{t:'+'+(150*m|0)+' ток',f:()=>S.tokens+=150*m|0},{t:'+1 энергия',f:()=>S.energy=(S.energy||0)+1},{t:'+1 щит',f:()=>S.up.shield=(S.up.shield||0)+1}];
     const r=pool[Math.floor(Math.random()*pool.length)];S.tokens+=100;r.f();if(S.streak<7)S.streak++;S.chestDay=today();save();paint();paintStreak();reward('Сундук открыт!','+100 ток · '+r.t,'🎁');};
-  $('enBtn').onclick=async()=>{if(S.energy>=ENERGY_MAX){paint();return;}$('enBtn').disabled=true;if(!await playAd()){$('enBtn').disabled=false;return;}S.energy=Math.min(ENERGY_MAX,S.energy+1);save();paint();$('enBtn').disabled=false;reward('+1 энергия','Забег доступен','⚡');};
+  $('enBtn').onclick=async()=>{$('enBtn').disabled=true;if(!await playAd()){$('enBtn').disabled=false;return;}S.energy=(S.energy||0)+1;save();paint();$('enBtn').disabled=false;reward('+1 энергия','Забег доступен','⚡');};
   $('exBtn').onclick=async()=>{if(S.tokens<500)return reward('Не хватает','500 токенов — набей в «Волне»','⚠️');if(!ACCOUNT_UID)return reward('Нет связи','Открой игру из Telegram или приложения Гатика','⚠️');$('exBtn').disabled=true;if(!await playAd()){$('exBtn').disabled=false;return;}var j=await exServer();if(j&&j.granted&&typeof j.remainingMin==='number'){S.tokens-=500;rollDay();S.dayExch=(S.dayExch||0)+1;S.exch=(S.exch||0)+1;S.minutes=j.remainingMin;save();paint();reward('Обмен подтверждён','+5 премиум-минут в Гатику','🎉');}else if(j&&j.error==='auth-expired'){reward('Сессия устарела','Закрой и открой игру заново','⚠️');}else if(j&&j.reason==='already'){reward('Уже зачтено','Этот обмен уже начислен','✓');}else if(j&&j.reason==='game-limit'){reward('Лимит на сегодня','Обмены на сегодня закончились','⚠️');}else{reward('Обмен не прошёл','Сервер не начислил минуты — токены остались','⚠️');}$('exBtn').disabled=false;};
 
   // ---- рейтинг, задания дня, ежедневные кнопки (блоки разметки) ----
