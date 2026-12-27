@@ -209,7 +209,7 @@ h1 {
   .checkout { grid-template-columns: 1fr; }
 }
 
-.dl-grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 18px; }
+.dl-grid { display: grid; grid-template-columns: 1.1fr 1fr 1fr; gap: 18px; }
 
 .dl-card {
   position: relative;
