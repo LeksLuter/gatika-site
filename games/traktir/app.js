@@ -1338,14 +1338,8 @@ function renderTasks() {
               : '<button class="buy" data-claim="' + t.id + '"' + (done ? '' : ' disabled') + '>Забрать</button>') +
     '</div>';
   }
-  html += '</div>' +
-    '<div class="card" style="text-align:center">' +
-      '<button class="btn ghost" id="btnResetDay">Сбросить дневной прогресс (тест)</button>' +
-      '<div class="s" style="margin-top:6px">Обнулит смены, бонусы и задания на сегодня. Монеты и улучшения останутся.</div>' +
-    '</div>';
+  html += '</div>';
   $('tasksBody').innerHTML = html;
-  var brd = $('btnResetDay');
-  if (brd) brd.onclick = function() { resetDay(); renderIdle(); renderTasks(); renderBonus(); renderHeader(); toast('Дневной прогресс сброшен'); };
   $('tasksBody').onclick = function(e) {
     var b = e.target.closest('[data-claim]');
     if (!b) return;
