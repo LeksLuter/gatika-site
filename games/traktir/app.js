@@ -1,3 +1,9 @@
+// ===== Утилиты =====
+var $ = function(id) { return document.getElementById(id); };
+function fmt(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
+function today() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function now() { return performance.now(); }
+
 // ===== Telegram Mini App: развернуть окно, задать цвета =====
 const TG = window.Telegram && window.Telegram.WebApp;
 if (TG && TG.initData !== undefined) {
@@ -1475,16 +1481,17 @@ function switchTab(name) {
   if (name === 'exchange') renderExchange();
 }
 
-$('tabbar').onclick = function(e) {
-  var el = e.target.closest('[data-tab]');
-  if (el) switchTab(el.getAttribute('data-tab'));
-};
-
 function showTutorialIfNeeded() { if (S.tut) return; $('tut').classList.add('on'); }
-$('tutOk').onclick = function() { $('tut').classList.remove('on'); S.tut = true; save(); };
 
 // ===== Инициализация =====
 function boot() {
+  // Привязка обработчиков после загрузки DOM
+  $('tabbar').onclick = function(e) {
+    var el = e.target.closest('[data-tab]');
+    if (el) switchTab(el.getAttribute('data-tab'));
+  };
+  $('tutOk').onclick = function() { $('tut').classList.remove('on'); S.tut = true; save(); };
+  
   renderHeader();
   renderIdle();
   renderUpgrades();
