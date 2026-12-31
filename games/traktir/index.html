@@ -1,10 +1,16 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Трактир</title>
+<meta name="description" content="Трактир — тайм-менеджмент: гость садится за стол, официант принимает заказ, повар готовит, блюдо несут с раздачи. Успей до ухода гостя!">
+<meta property="og:title" content="Трактир — игра Гатики">
+<meta property="og:description" content="Тайм-менеджмент в Telegram: готовь, подавай, успей — получай токены и меняй их на премиум-минуты.">
+<meta property="og:image" content="https://gatika.ru/games/traktir/cover.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   :root{ --gold:#ffc53d; --amber:#ff9f43; --green:#5fd48a; --red:#ff6b6b; --txt:#fff4e2; --dim:#c2a886; --line:rgba(255,211,138,.2); }
@@ -40,7 +46,7 @@
   .boosts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
   .boosts .btn{font-size:12px;padding:10px;background:rgba(255,255,255,.08);color:var(--txt);border:1px solid var(--line);box-shadow:none}
 
-  .tabbar{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:6px 12px calc(8px + env(safe-area-inset-bottom));
+  .tabbar{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:6px 12px calc(8px + env(safe-area-inset-bottom));
     border-top:1px solid var(--line);background:rgba(0,0,0,.22)}
   .tabbar div{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;border-radius:11px;font-size:10px;
     font-weight:800;color:var(--dim);cursor:pointer}
@@ -84,7 +90,8 @@
   <header>
     <div class="logo"><b>🍺</b>Трактир</div>
     <div class="bal">
-      <span class="pill gold" id="hCoins">🪙 0</span>
+      
+      <span class="pill" id="hTokens">Т 0</span>
       <span class="pill" id="hLvl">Ур. 1</span>
     </div>
   </header>
@@ -102,9 +109,9 @@
       <div class="h">Обмен токенов на премиум-минуты</div>
       <div class="s" id="exSub" style="margin-bottom:10px">Загрузка...</div>
       <button class="btn" id="exBtn" onclick="doExchange()">Обменять за ролик</button>
-      <div class="s" style="margin-top:8px">500 токенов = 5 минут. Токены начисляются за обслуженных гостей (1:1 с монетами).</div>
+      <div class="s" id="exRate" style="margin-top:8px">500 токенов = 5 минут. Токены начисляются за обслуженных гостей (1:1 с монетами).</div>
       <div id="tgRow" style="display:none;margin-top:10px">
-        <a class="btn ghost" id="tgLink" href="#" style="text-decoration:none;display:block;text-align:center">Открыть в Telegram</a>
+        <a class="btn ghost" id="tgLink" href="https://t.me/GatikaGames_bot/traktir" style="text-decoration:none;display:block;text-align:center">Открыть в Telegram</a>
         <div class="s" style="margin-top:6px">Минуты придут на счёт устройства</div>
       </div>
     </div>
@@ -133,7 +140,7 @@
     <div data-tab="up"><span class="ic">🛠</span>Улучшить</div>
     <div data-tab="bonus"><span class="ic">🎁</span>Бонусы</div>
     <div data-tab="tasks"><span class="ic">📋</span>Задания</div>
-    <div data-tab="exchange"><span class="ic">🪙</span>Обмен</div>
+    <div data-tab="exchange"><span class="ic">Т</span>Обмен</div>
   </nav>
 </div>
 

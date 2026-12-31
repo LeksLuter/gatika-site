@@ -1,4 +1,4 @@
-// ===== Утилиты =====
+﻿// ===== Утилиты =====
 var $ = function(id) { return document.getElementById(id); };
 function fmt(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
 function today() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
@@ -173,7 +173,7 @@ function today() { var d = new Date(); return d.getFullYear() + '-' + String(d.g
 
 function defaultState() {
   return {
-    v: 2, day: today(), coins: 200, tokens: 0, totalServed: 0, best: 0,
+    v: 2, day: today(), tokens: 200, totalServed: 0, best: 0,
     up: { speed: 1, menu: 1, price: 1, waiter: 1, tables: [1, 0, 0, 0] },
     shiftsUsed: 0, ad: { extend: 0, freeze: 0, tip2: 0, extra: 0 },
     tasks: { served: 0, earn: 0, shifts: 0, claimed: {} },
@@ -185,6 +185,16 @@ function defaultState() {
 }
 
 function loadState() {
+  // Проверяем флаг очистки кеша
+  var params = new URLSearchParams(window.location.search);
+  if (params.get('clear') === '1') {
+    localStorage.removeItem(SAVE_KEY);
+    localStorage.removeItem(KEY);
+    // Удаляем параметр из URL и перезагружаем
+    window.location.href = window.location.pathname;
+    return defaultState();
+  }
+
   // Пытаемся загрузить новый формат
   var s = null;
   try { s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) {}
@@ -264,7 +274,7 @@ function profileSnapshot() {
 function progressSig() {
   const p = profileSnapshot();
   return JSON.stringify({
-    coins: p.coins, tokens: p.tokens, totalServed: p.totalServed, best: p.best,
+    tokens: p.tokens, totalServed: p.totalServed, best: p.best,
     up: p.up, shiftsUsed: p.shiftsUsed, ad: p.ad, tasks: p.tasks,
   });
 }
@@ -319,7 +329,7 @@ async function pullProfile(initial) {
       if (hasSrv) {
         const localRev = Number(S.rev) || 0, serverRev = Number(r.lastSeen) || 0;
         if (initial && localRev === 0) {
-          if ((r.profile.coins || 0) > (S.coins || 0) || (r.profile.tokens || 0) > (S.tokens || 0)) {
+          if ((r.profile.tokens || 0) > (S.tokens || 0)) {
             mergeProfile(r.profile);
             adopted = true;
           }
@@ -574,7 +584,7 @@ function update(dt) {
   // HUD
   var left = Math.max(0, sh.left);
   $('tleft').textContent = Math.floor(left / 60) + ':' + String(Math.floor(left % 60)).padStart(2, '0') + (frozen ? ' 🧊' : '');
-  $('tstats').textContent = '+' + fmt(sh.earned) + ' 🪙 · гостей ' + sh.served + (sh.lost ? ' · ушло ' + sh.lost : '');
+  $('tstats').textContent = '+' + fmt(sh.earned) + ' Т · гостей ' + sh.served + (sh.lost ? ' · ушло ' + sh.lost : '');
   $('tbar').style.width = Math.max(0, Math.min(100, left / SHIFT_LEN * 100)) + '%';
 }
 
@@ -658,8 +668,7 @@ function serveGuest(task) {
   if (g && g.max > 0) fast = (g.patience / g.max > 0.5);
   var earn = Math.round(base * (fast ? 1.5 : 1)) * (sh.tip2 ? 2 : 1);
   if (g) { g.state = 'eating'; g.eatUntil = now() + 1700; }
-  S.coins += earn;
-  S.tokens += earn; // Токены = монеты, 1:1
+  S.tokens += earn;
   S.totalServed++;
   sh.earned += earn;
   sh.served++;
@@ -667,7 +676,7 @@ function serveGuest(task) {
   S.tasks.earn += earn;
   save();
   renderHeader();
-  toast((fast ? 'Быстрая подача! +' : '+') + fmt(earn) + ' 🪙');
+  toast((fast ? 'Быстрая подача! +' : '+') + fmt(earn) + ' Т');
   sh.floats.push({ x: SEATS[task.seat].x, y: SEATS[task.seat].y - 60, text: '+' + fmt(earn), until: now() + 950 });
 }
 
@@ -688,8 +697,8 @@ function renderSummary() {
   $('shift-summary').innerHTML =
     '<div class="card summary">' +
       '<div class="h">Смена закрыта</div>' +
-      '<div class="big">+' + fmt(sh.earned) + ' 🪙</div>' +
-      '<div class="s" style="margin:4px 0 10px">Обслужено: ' + sh.served + ' · ушло: ' + sh.lost + ' · рекорд: ' + fmt(S.best) + ' 🪙</div>' +
+      '<div class="big">+' + fmt(sh.earned) + ' Т</div>' +
+      '<div class="s" style="margin:4px 0 10px">Обслужено: ' + sh.served + ' · ушло: ' + sh.lost + ' · рекорд: ' + fmt(S.best) + ' Т</div>' +
       (sh.tip2 ? '<div class="s">×2 чаевые были активны</div>' : '') +
       '<div style="height:10px"></div>' +
       '<button class="btn" id="btnAgain"' + (canAgain ? '' : ' disabled') + '>' + (canAgain ? 'Следующая смена' : 'Смены на сегодня кончились') + '</button>' +
@@ -1114,7 +1123,8 @@ function toast(m) {
 }
 
 function renderHeader() {
-  $('hCoins').textContent = '🪙 ' + fmt(S.coins);
+  var hTokens = $('hTokens');
+  if (hTokens) hTokens.textContent = 'Т ' + fmt(S.tokens);
   $('hLvl').textContent = 'Ур. ' + levelNow();
 }
 
@@ -1127,7 +1137,7 @@ function renderIdle() {
       '<button class="btn" id="btnStart"' + (left > 0 ? '' : ' disabled') + '>' + (left > 0 ? 'Начать смену' : 'Смены на сегодня кончились') + '</button>' +
       '<div style="height:8px"></div>' +
       '<button class="btn ghost" id="btnExtra"' + (S.ad.extra >= LIM.extra ? ' disabled' : '') + '>+ Ещё смена за рекламу <span class="ad">РЕКЛАМА</span></button>' +
-      '<div class="s" style="margin-top:8px">Смены сегодня: ' + S.shiftsUsed + ' / ' + total + ' · ещё смен за рекламу сегодня: ' + (LIM.extra - S.ad.extra) + ' · рекорд: ' + fmt(S.best) + ' 🪙</div>' +
+      '<div class="s" style="margin-top:8px">Смены сегодня: ' + S.shiftsUsed + ' / ' + total + ' · ещё смен за рекламу сегодня: ' + (LIM.extra - S.ad.extra) + ' · рекорд: ' + fmt(S.best) + ' Т</div>' +
     '</div>' +
     '<div class="card">' +
       '<div class="h">Перед сменой</div>' +
@@ -1191,8 +1201,8 @@ function renderUpgrades() {
       html += '<div class="upg">' +
         '<div class="ic">' + u.icon + '</div>' +
         '<div class="grow"><div class="nm">' + u.name + '</div><div class="ds">' + u.desc + '</div>' +
-        '<div class="lv">Ур. ' + lv + (maxed ? ' (макс.)' : ' · ' + fmt(cost) + ' 🪙') + '</div></div>' +
-        '<button class="buy" data-up="' + k + '"' + (maxed || S.coins < cost ? ' disabled' : '') + '>' + (maxed ? 'MAX' : 'Улучшить') + '</button>' +
+        '<div class="lv">Ур. ' + lv + (maxed ? ' (макс.)' : ' · ' + fmt(cost) + ' Т') + '</div></div>' +
+        '<button class="buy" data-up="' + k + '"' + (maxed || S.tokens < cost ? ' disabled' : '') + '>' + (maxed ? 'MAX' : 'Улучшить') + '</button>' +
       '</div>';
     }
     html += '</div>';
@@ -1206,8 +1216,8 @@ function renderUpgrades() {
     html += '<div class="upg">' +
       '<div class="ic">' + tableIcon(lvl) + '</div>' +
       '<div class="grow"><div class="nm">' + TABLE_NAMES[t] + '</div><div class="ds">' + tableDesc(lvl) + '</div>' +
-      '<div class="lv">Ур. ' + lvl + ' / 5' + (maxedTab ? ' (макс.)' : ' · ' + fmt(tcost) + ' 🪙') + '</div></div>' +
-      '<button class="buy" data-tbl="' + t + '"' + (maxedTab || S.coins < tcost ? ' disabled' : '') + '>' + (maxedTab ? 'MAX' : (lvl === 0 ? 'Купить' : 'Улучшить')) + '</button>' +
+      '<div class="lv">Ур. ' + lvl + ' / 5' + (maxedTab ? ' (макс.)' : ' · ' + fmt(tcost) + ' Т') + '</div></div>' +
+      '<button class="buy" data-tbl="' + t + '"' + (maxedTab || S.tokens < tcost ? ' disabled' : '') + '>' + (maxedTab ? 'MAX' : (lvl === 0 ? 'Купить' : 'Улучшить')) + '</button>' +
     '</div>';
   }
   // чаевые
@@ -1216,8 +1226,8 @@ function renderUpgrades() {
     html += '<div class="upg">' +
       '<div class="ic">' + u.icon + '</div>' +
       '<div class="grow"><div class="nm">' + u.name + '</div><div class="ds">' + u.desc + '</div>' +
-      '<div class="lv">Ур. ' + lv + (maxed ? ' (макс.)' : ' · ' + fmt(cost) + ' 🪙') + '</div></div>' +
-      '<button class="buy" data-up="' + k + '"' + (maxed || S.coins < cost ? ' disabled' : '') + '>' + (maxed ? 'MAX' : 'Улучшить') + '</button>' +
+      '<div class="lv">Ур. ' + lv + (maxed ? ' (макс.)' : ' · ' + fmt(cost) + ' Т') + '</div></div>' +
+      '<button class="buy" data-up="' + k + '"' + (maxed || S.tokens < cost ? ' disabled' : '') + '>' + (maxed ? 'MAX' : 'Улучшить') + '</button>' +
     '</div>';
   })();
   html += '</div>';
@@ -1229,8 +1239,8 @@ function renderUpgrades() {
       var t = Number(tb.getAttribute('data-tbl')), lvl = (S.up.tables[t] || 0);
       if (lvl >= 5) { toast('Максимальный уровень'); return; }
       var cost = tableCost(t, lvl);
-      if (S.coins < cost) { toast('Не хватает монет: нужно ' + fmt(cost) + ' 🪙'); return; }
-      S.coins -= cost;
+      if (S.tokens < cost) { toast('Не хватает токенов: нужно ' + fmt(cost) + ' Т'); return; }
+      S.tokens -= cost;
       S.up.tables[t] = lvl + 1;
       save();
       renderHeader();
@@ -1243,8 +1253,8 @@ function renderUpgrades() {
     var k = b.getAttribute('data-up'), u = UPG[k], lv = S.up[k];
     if (lv >= u.max) { toast('Максимальный уровень'); return; }
     var cost = upgCost(k);
-    if (S.coins < cost) { toast('Не хватает монет: нужно ' + fmt(cost) + ' 🪙'); return; }
-    S.coins -= cost;
+    if (S.tokens < cost) { toast('Не хватает токенов: нужно ' + fmt(cost) + ' Т'); return; }
+    S.tokens -= cost;
     S.up[k]++;
     save();
     renderHeader();
@@ -1310,7 +1320,7 @@ function renderBonus() {
 
 var TASKS = [
   { id: 'served', name: 'Обслужи 15 гостей', icon: '🍽', goal: 15, reward: 80 },
-  { id: 'earn', name: 'Заработай 300 монет', icon: '🪙', goal: 300, reward: 150 },
+  { id: 'earn', name: 'Заработай 300 монет', icon: 'Т', goal: 300, reward: 150 },
   { id: 'shifts', name: 'Проведи 3 смены', icon: '🍳', goal: 3, reward: 120 }
 ];
 
@@ -1323,7 +1333,7 @@ function renderTasks() {
     html += '<div class="task' + (done ? ' done' : '') + '">' +
       '<div class="ig">' + t.icon + '</div>' +
       '<div class="grow" style="flex:1"><div class="nm">' + t.name + '</div>' +
-      '<div class="pg">' + fmt(cur) + ' / ' + fmt(t.goal) + ' · награда ' + fmt(t.reward) + ' 🪙</div></div>' +
+      '<div class="pg">' + fmt(cur) + ' / ' + fmt(t.goal) + ' · награда ' + fmt(t.reward) + ' Т</div></div>' +
       (claimed ? '<span class="s" style="color:var(--green);font-weight:800">получено</span>'
               : '<button class="buy" data-claim="' + t.id + '"' + (done ? '' : ' disabled') + '>Забрать</button>') +
     '</div>';
@@ -1345,11 +1355,11 @@ function renderTasks() {
     if (!t || S.tasks.claimed[id]) return;
     if ((S.tasks[id] || 0) < t.goal) return;
     S.tasks.claimed[id] = true;
-    S.coins += t.reward;
+    S.tokens += t.reward;
     save();
     renderHeader();
     renderTasks();
-    toast('+' + fmt(t.reward) + ' 🪙 за задание');
+    toast('+' + fmt(t.reward) + ' Т за задание');
   };
 }
 
@@ -1358,6 +1368,8 @@ function renderExchange() {
   var exSub = $('exSub');
   var exBtn = $('exBtn');
   if (!exSub || !exBtn) return;
+  var exRate = $('exRate');
+  if (exRate) exRate.textContent = EXCHANGE_COST + ' токенов = ' + GAME_MIN + ' минут · токены начисляются за обслуженных гостей (1:1 с монетами).';
   
   // Обновляем счётчики токенов и минут
   var exTokens = $('exTokens');
@@ -1392,8 +1404,8 @@ function renderExchange() {
     tgRow.style.display = needTgApp ? '' : 'none';
     if (needTgApp) {
       $('tgLink').href = window.GatikaHost
-        ? 'tg://resolve?domain=' + encodeURIComponent(BOT_USER) + '&appname=apps&startapp=' + DEVICE_UID
-        : 'https://t.me/' + encodeURIComponent(BOT_USER) + '/apps?startapp=' + DEVICE_UID;
+        ? 'tg://resolve?domain=' + encodeURIComponent(BOT_USER) + '&appname=traktir&startapp=' + DEVICE_UID
+        : 'https://t.me/' + encodeURIComponent(BOT_USER) + '/traktir?startapp=' + DEVICE_UID;
     }
   }
 }
