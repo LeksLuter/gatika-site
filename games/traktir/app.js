@@ -659,7 +659,7 @@ function serveGuest(task) {
   var earn = Math.round(base * (fast ? 1.5 : 1)) * (sh.tip2 ? 2 : 1);
   if (g) { g.state = 'eating'; g.eatUntil = now() + 1700; }
   S.coins += earn;
-  S.tokens += Math.ceil(earn / 10); // Токены: 1 токен за 10 монет
+  S.tokens += earn; // Токены = монеты, 1:1
   S.totalServed++;
   sh.earned += earn;
   sh.served++;
