@@ -1115,7 +1115,6 @@ function toast(m) {
 
 function renderHeader() {
   $('hCoins').textContent = '🪙 ' + fmt(S.coins);
-  $('hTokens').textContent = '💎 ' + fmt(S.tokens);
   $('hLvl').textContent = 'Ур. ' + levelNow();
 }
 
@@ -1363,7 +1362,7 @@ function renderExchange() {
   // Обновляем счётчики токенов и минут
   var exTokens = $('exTokens');
   var exMinutes = $('exMinutes');
-  if (exTokens) exTokens.textContent = '💎 ' + fmt(S.tokens);
+  if (exTokens) exTokens.textContent = fmt(S.tokens);
   if (exMinutes) exMinutes.textContent = (S.serverMin === null ? '—' : S.serverMin) + ' мин';
   
   var noAcc = !ACCOUNT_UID;
@@ -1378,12 +1377,12 @@ function renderExchange() {
     exSub.textContent = needTgApp ? 'обмен за ролик — в Telegram, минуты придут на этот счёт' : 'обмен за ролик работает в Telegram';
     exBtn.classList.add('off');
   } else if (tgOnly) {
-    exSub.textContent = EXCHANGE_COST + ' ток + ролик = ' + GAME_MIN + ' мин · минуты на счёт Telegram';
+    exSub.textContent = EXCHANGE_COST + ' токенов + ролик = ' + GAME_MIN + ' мин · минуты на счёт Telegram';
     exBtn.classList.toggle('off', S.tokens < EXCHANGE_COST || (S.gameLeft !== null && S.gameLeft <= 0));
   } else {
     var limitText = GAME_PER_DAY > 0 ? ' · сегодня ' + S.minsToday + ' из ' + (GAME_PER_DAY * GAME_MIN) + ' мин' : '';
     var leftText = S.gameLeft !== null ? (S.gameLeft > 0 ? ' · осталось обменов: ' + S.gameLeft : ' · дневной лимит исчерпан') : '';
-    exSub.textContent = EXCHANGE_COST + ' ток + ролик = ' + GAME_MIN + ' мин' + limitText + leftText;
+    exSub.textContent = EXCHANGE_COST + ' токенов + ролик = ' + GAME_MIN + ' мин' + limitText + leftText;
     exBtn.classList.toggle('off', S.tokens < EXCHANGE_COST || (S.gameLeft !== null && S.gameLeft <= 0));
   }
   
