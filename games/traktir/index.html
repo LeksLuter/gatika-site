@@ -72,13 +72,11 @@
     transition:all .18s;z-index:60;max-width:82vw;text-align:center}
   #toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
 
-  #adOverlay,#tut{position:fixed;inset:0;background:rgba(0,0,0,.82);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
-  #adOverlay.on,#tut.on{display:flex}
+  #tut{position:fixed;inset:0;background:rgba(0,0,0,.82);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
+  #tut.on{display:flex}
   .adbox{width:100%;max-width:340px;background:#1c130c;border:1px solid var(--line);border-radius:20px;padding:17px;position:relative}
   .adbox .title{font-size:11px;letter-spacing:1.3px;color:var(--amber);font-weight:900}
-  .adplay{height:120px;border-radius:14px;background:linear-gradient(135deg,#2b1c11,#402a17);display:grid;place-items:center;margin:11px 0;position:relative;overflow:hidden}
-  .adplay .fake{font-size:13px;color:var(--dim);text-align:center;line-height:1.4;padding:0 12px}
-  .adplay .pbar{position:absolute;left:0;bottom:0;height:4px;background:var(--amber);width:0%}
+
   .x{position:absolute;right:12px;top:9px;border:0;background:none;color:var(--dim);font-size:22px;cursor:pointer}
   .note{font-size:10px;color:var(--dim);margin-top:8px;line-height:1.4}
   .tut ul{margin:6px 0 10px 16px;padding:0;font-size:13px;line-height:1.7}
@@ -142,18 +140,6 @@
     <div data-tab="tasks"><span class="ic">📋</span>Задания</div>
     <div data-tab="exchange"><span class="ic">Т</span>Обмен</div>
   </nav>
-</div>
-
-<div id="adOverlay">
-  <div class="adbox">
-    <button class="x" id="adClose">×</button>
-    <div class="title">РЕКЛАМА · ЗАГЛУШКА</div>
-    <div class="adplay"><div class="fake">Здесь будет rewarded-ролик<br>AdsGram (video + reward)</div><div class="pbar" id="adPbar"></div></div>
-    <div class="s" id="adText">Смотрим ролик…</div>
-    <div style="height:10px"></div>
-    <button class="btn" id="adClaim" disabled>Забрать награду</button>
-    <div class="note">В продакшене: AdsGram Reward (blockId) + проверка награды на сервере (bonus.mjs). Сейчас это локальная заглушка.</div>
-  </div>
 </div>
 
 <div id="tut">

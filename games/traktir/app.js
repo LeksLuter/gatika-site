@@ -65,6 +65,7 @@ const PROFILE_UID = TG_USER ? ('tg:' + TG_USER.id) : (APP_UID || '');
 let adController = null;
 let adLastErr = '';
 let adLastAt = 0;
+let adBusy = false; // ролик уже показывается: второй клик не должен плодить интенты
 const AD_COOLDOWN_MS = 4000;
 const ADS_AVAILABLE = !!(TG_INIT && TG_USER);
 
@@ -88,21 +89,70 @@ function initAds() {
   document.head.appendChild(s);
 }
 
-function showAd() {
-  return new Promise((resolve, reject) => {
-    const id = String(AD_CFG.adsgramBlockId || '').trim();
-    if (!ADS_AVAILABLE) { reject(new Error('ролики показывают только в Telegram')); return; }
-    if (!id) { reject(new Error('реклама ещё не подключена')); return; }
-    if (!adController) { reject(new Error('реклама ещё загружается, повтори')); return; }
-    const wait = AD_COOLDOWN_MS - (Date.now() - adLastAt);
-    if (wait > 0) { reject(new Error('подожди ' + Math.ceil(wait / 1000) + ' с перед следующим роликом')); return; }
-    adLastErr = '';
-    adController.show().then((res) => {
-      adLastAt = Date.now();
-      if (res && (res.done || res.status === 'success')) resolve(res);
-      else reject(new Error(adLastErr || 'ролик не досмотрен'));
-    }).catch((e) => reject(new Error(adLastErr || (e && e.description) || 'ролик не показан')));
-  });
+/**
+ * Ролик за награду. Две ступени, и обе решает сервер:
+ *  1. /v1/bonus/ad-intent до показа — одноразовый токен, без него кредит не берут.
+ *  2. /v1/bonus/ad-credit только после досмотра (res.done) — сервер сжигает
+ *     интент и проверяет дневной лимит вида по московским суткам.
+ * Клиент сам факт досмотра не доказывает: Adsgram не отдаёт подписи в
+ * результате show(). Поэтому награду начисляет только ответ кредита.
+ * kind — 'extend' | 'freeze' | 'tip2' | 'extra' | 'game' (обмен на минуты).
+ */
+async function showAd(kind) {
+  const id = String(AD_CFG.adsgramBlockId || '').trim();
+  if (!ADS_AVAILABLE) throw new Error('ролики показывают только в Telegram');
+  if (!id) throw new Error('реклама ещё не подключена');
+  if (!adController) throw new Error('реклама ещё загружается, повтори');
+  if (adBusy) throw new Error('ролик уже идёт');
+  const wait = AD_COOLDOWN_MS - (Date.now() - adLastAt);
+  if (wait > 0) throw new Error('подожди ' + Math.ceil(wait / 1000) + ' с перед следующим роликом');
+  const intent = await apiPost('/v1/bonus/ad-intent', { kind, ...adAuth() });
+  if (!intent || intent.error || !intent.intent) {
+    throw new Error(adIntentError(intent) || 'сервер не выдал интент, попробуй ещё раз');
+  }
+  adBusy = true;
+  adLastErr = '';
+  let res;
+  try {
+    res = await adController.show();
+  } catch (e) {
+    throw new Error(adLastErr || (e && e.description) || 'ролик не показан');
+  } finally {
+    adBusy = false;
+  }
+  adLastAt = Date.now();
+  if (!res || !(res.done || res.status === 'success')) throw new Error(adLastErr || 'ролик не досмотрен');
+  const credit = await apiPost('/v1/bonus/ad-credit', { intent: intent.intent, ...adAuth() });
+  if (!credit || !credit.granted) {
+    throw new Error(creditError(credit) || 'награда не зачтена');
+  }
+  return credit;
+}
+
+/** Тело запроса к серверу: подписанный initData, если есть, иначе ключ устройства. */
+function adAuth() {
+  const body = TG_INIT ? { initData: TG_INIT } : { uid: ACCOUNT_UID };
+  if (TG_INIT && DEVICE_UID) body.uid = DEVICE_UID;
+  return body;
+}
+
+function adIntentError(intent) {
+  if (!intent) return '';
+  if (intent.error === 'bad-auth') return 'сессия Telegram устарела';
+  if (intent.error === 'bad_kind') return 'неизвестный вид ролика';
+  if (intent.error === 'not_configured') return 'сервер ещё не настроен';
+  return '';
+}
+
+function creditError(credit) {
+  if (!credit) return '';
+  if (credit.reason === 'ad-kind-limit') return 'лимит этого бонуса на сегодня исчерпан';
+  if (credit.reason === 'already') return 'этот ролик уже зачтён';
+  if (credit.reason === 'bad-kind') return 'неизвестный вид ролика';
+  if (credit.error === 'intent-expired') return 'интент истёк, попробуй ещё раз';
+  if (credit.error === 'bad-auth') return 'сессия Telegram устарела';
+  if (credit.error === 'bad_intent') return 'интент не принят, попробуй ещё раз';
+  return credit.reason || credit.error || '';
 }
 
 initAds();
@@ -152,7 +202,7 @@ async function loadConfig() {
   } catch (e) {}
 }
 
-// Состояние минут с сервера
+// Состояние минут и лимитов роликов с сервера
 async function refreshFromServer() {
   if (!ACCOUNT_UID) return;
   try {
@@ -162,6 +212,12 @@ async function refreshFromServer() {
       S.gameLeft = st.gameLeftToday;
       if (GAME_PER_DAY > 0) S.minsToday = (GAME_PER_DAY - st.gameLeftToday) * GAME_MIN;
     } else { S.gameLeft = null; }
+    // Дневные лимиты видов роликов — только с сервера: localStorage сбрасывается.
+    if (st.adKinds && typeof st.adKinds === 'object') {
+      for (var k in LIM) if (typeof st.adKinds[k] === 'number') serverAdLeft[k] = st.adKinds[k];
+      if (typeof st.adKinds.game === 'number') S.gameLeft = st.adKinds.game;
+    }
+    syncLocalAdCounters();
   } catch (e) {}
 }
 
@@ -393,7 +449,29 @@ var UPG = {
 };
 
 var SHIFTS_PER_DAY = 5, SHIFT_LEN = 120;
+// Потолки видов роликов — зеркало AD_KINDS на сервере (access/bonus.mjs).
+// Дневной остаток берётся из /v1/bonus/state (serverAdLeft); до ответа сервера
+// localStorage — запасной вариант, но не источник правды.
 var LIM = { extend: 2, freeze: 2, tip2: 2, extra: 2 };
+var serverAdLeft = null; // null — сервер ещё не ответил, считаем по S.ad
+
+/** Сколько ещё можно сегодня: серверный остаток, иначе потолок минус localStorage. */
+function adLeft(kind) {
+  if (serverAdLeft && typeof serverAdLeft[kind] === 'number') return serverAdLeft[kind];
+  return Math.max(0, LIM[kind] - (S.ad[kind] || 0));
+}
+
+/**
+ * После кредита сервера S.ad нужно дотянуть до дневного остатка, иначе экран
+ * покажет «осталось 2», а сервер уже отклонит третий показ. Без ответа
+ * сервера (serverAdLeft === null) счётчики трогать нельзя.
+ */
+function syncLocalAdCounters() {
+  if (!serverAdLeft) return;
+  for (var k in LIM) {
+    if (typeof serverAdLeft[k] === 'number') S.ad[k] = Math.max(0, LIM[k] - serverAdLeft[k]);
+  }
+}
 
 function dishList() { var o = []; for (var k in DISHES) if (DISHES[k].need <= S.up.menu) o.push(k); return o; }
 function speedFactor() { return Math.pow(1.075, S.up.speed - 1); }
@@ -1094,12 +1172,22 @@ function drawFloats() {
 }
 
 // ===== Реклама =====
+/** После кредита: обновить локальные счётчики из ответа сервера. */
+function applyAdCredit(credit) {
+  if (credit && credit.adKinds && typeof credit.adKinds === 'object') {
+    serverAdLeft = Object.assign({}, serverAdLeft, credit.adKinds);
+    syncLocalAdCounters();
+  }
+  if (credit && typeof credit.remainingMin === 'number') S.serverMin = credit.remainingMin;
+  if (credit && typeof credit.gameLeftToday === 'number') S.gameLeft = credit.gameLeftToday;
+}
+
 function adBoost(kind) {
   if (!sh || sh.done) { toast('Доступно во время смены'); return; }
-  if (S.ad[kind] >= LIM[kind]) { toast('Лимит этого бонуса на сегодня исчерпан'); return; }
-  
-  showAd().then(() => {
-    S.ad[kind]++;
+  if (adLeft(kind) <= 0) { toast('Лимит этого бонуса на сегодня исчерпан'); return; }
+
+  showAd(kind).then((credit) => {
+    applyAdCredit(credit);
     if (kind === 'extend') sh.left += 30;
     if (kind === 'freeze') sh.frozenUntil = now() + 10000;
     save();
@@ -1136,22 +1224,22 @@ function renderIdle() {
       '<div class="s" style="line-height:1.5;margin-bottom:10px">Гость входит и садится за стол. Тапни по нему — официант подойдёт принять заказ; блюдо готовится на кухне, затем его надо забрать с раздачи и донести гостю. Всё это занимает время.</div>' +
       '<button class="btn" id="btnStart"' + (left > 0 ? '' : ' disabled') + '>' + (left > 0 ? 'Начать смену' : 'Смены на сегодня кончились') + '</button>' +
       '<div style="height:8px"></div>' +
-      '<button class="btn ghost" id="btnExtra"' + (S.ad.extra >= LIM.extra ? ' disabled' : '') + '>+ Ещё смена за рекламу <span class="ad">РЕКЛАМА</span></button>' +
-      '<div class="s" style="margin-top:8px">Смены сегодня: ' + S.shiftsUsed + ' / ' + total + ' · ещё смен за рекламу сегодня: ' + (LIM.extra - S.ad.extra) + ' · рекорд: ' + fmt(S.best) + ' Т</div>' +
+      '<button class="btn ghost" id="btnExtra"' + (adLeft('extra') <= 0 ? ' disabled' : '') + '>+ Ещё смена за рекламу <span class="ad">РЕКЛАМА</span></button>' +
+      '<div class="s" style="margin-top:8px">Смены сегодня: ' + S.shiftsUsed + ' / ' + total + ' · ещё смен за рекламу сегодня: ' + adLeft('extra') + ' · рекорд: ' + fmt(S.best) + ' Т</div>' +
     '</div>' +
     '<div class="card">' +
       '<div class="h">Перед сменой</div>' +
       '<button class="btn ghost" id="btnTip2">×2 чаевые на смену <span class="ad">РЕКЛАМА</span></button>' +
-      '<div class="s" style="margin-top:6px">Осталось сегодня: ' + (LIM.tip2 - S.ad.tip2) + ' · ' +
+      '<div class="s" style="margin-top:6px">Осталось сегодня: ' + adLeft('tip2') + ' · ' +
       (S.tipNext ? '<b style="color:var(--green)">активно на следующую смену</b>' : 'не активно') + '</div>' +
     '</div>';
   var bs = $('btnStart');
   if (bs) bs.onclick = startShift;
   var be = $('btnExtra');
   if (be) be.onclick = function() {
-    if (S.ad.extra >= LIM.extra) { toast('Лишние смены на сегодня уже взяты'); return; }
-    showAd().then(() => {
-      S.ad.extra++;
+    if (adLeft('extra') <= 0) { toast('Лишние смены на сегодня уже взяты'); return; }
+    showAd('extra').then((credit) => {
+      applyAdCredit(credit);
       save();
       renderIdle();
       renderBonus();
@@ -1161,9 +1249,9 @@ function renderIdle() {
   var bt = $('btnTip2');
   if (bt) bt.onclick = function() {
     if (S.tipNext) { toast('×2 чаевые уже активны'); return; }
-    if (S.ad.tip2 >= LIM.tip2) { toast('Лимит на сегодня исчерпан'); return; }
-    showAd().then(() => {
-      S.ad.tip2++;
+    if (adLeft('tip2') <= 0) { toast('Лимит на сегодня исчерпан'); return; }
+    showAd('tip2').then((credit) => {
+      applyAdCredit(credit);
       S.tipNext = true;
       save();
       renderIdle();
@@ -1265,15 +1353,15 @@ function renderUpgrades() {
 
 function renderBonus() {
   var items = [
-    { icon: '⏳', n: 'Продлить смену', d: '+30 секунд, когда время на исходе', used: S.ad.extend, lim: LIM.extend, kind: 'extend' },
-    { icon: '🧊', n: 'Заморозка кухни', d: '10 секунд таймеры стоят', used: S.ad.freeze, lim: LIM.freeze, kind: 'freeze' },
-    { icon: '💰', n: '×2 чаевые на смену', d: 'Двойная оплата за всю следующую смену', used: S.ad.tip2, lim: LIM.tip2, kind: 'tip2' },
-    { icon: '🍳', n: 'Ещё смена', d: 'Дополнительная смена сверх дневных 5', used: S.ad.extra, lim: LIM.extra, kind: 'extra' }
+    { icon: '⏳', n: 'Продлить смену', d: '+30 секунд, когда время на исходе', lim: LIM.extend, kind: 'extend' },
+    { icon: '🧊', n: 'Заморозка кухни', d: '10 секунд таймеры стоят', lim: LIM.freeze, kind: 'freeze' },
+    { icon: '💰', n: '×2 чаевые на смену', d: 'Двойная оплата за всю следующую смену', lim: LIM.tip2, kind: 'tip2' },
+    { icon: '🍳', n: 'Ещё смена', d: 'Дополнительная смена сверх дневных 5', lim: LIM.extra, kind: 'extra' }
   ];
   var html = '<div class="card"><div class="h">Бонусы за рекламу</div>' +
     '<div class="s" style="margin-bottom:9px">Все награды — по явному нажатию. Ролики показываются через Adsgram.</div>';
   for (var i = 0; i < items.length; i++) {
-    var it = items[i], left = Math.max(0, it.lim - it.used);
+    var it = items[i], left = adLeft(it.kind);
     html += '<div class="upg">' +
       '<div class="ic">' + it.icon + '</div>' +
       '<div class="grow"><div class="nm">' + it.n + '</div><div class="ds">' + it.d + '</div>' +
@@ -1294,9 +1382,9 @@ function renderBonus() {
     }
     if (kind === 'tip2') {
       if (S.tipNext) { toast('Уже активно'); return; }
-      if (S.ad.tip2 >= LIM.tip2) { toast('Лимит на сегодня исчерпан'); return; }
-      showAd().then(() => {
-        S.ad.tip2++;
+      if (adLeft('tip2') <= 0) { toast('Лимит на сегодня исчерпан'); return; }
+      showAd('tip2').then((credit) => {
+        applyAdCredit(credit);
         S.tipNext = true;
         save();
         renderIdle();
@@ -1306,9 +1394,9 @@ function renderBonus() {
       return;
     }
     if (kind === 'extra') {
-      if (S.ad.extra >= LIM.extra) { toast('Лимит на сегодня исчерпан'); return; }
-      showAd().then(() => {
-        S.ad.extra++;
+      if (adLeft('extra') <= 0) { toast('Лимит на сегодня исчерпан'); return; }
+      showAd('extra').then((credit) => {
+        applyAdCredit(credit);
         save();
         renderIdle();
         renderBonus();
@@ -1416,49 +1504,29 @@ async function doExchange() {
   let done = 0, totalMin = 0, stopMsg = '';
   
   while (S.tokens >= EXCHANGE_COST && (S.gameLeft === null || S.gameLeft > 0)) {
+    let credit;
     try {
-      await showAd();
+      // showAd('game') сам делает интент до показа и кредит после досмотра;
+      // минуты начисляет сервер, токены списываем только по granted.
+      credit = await showAd('game');
     } catch (e) {
       stopMsg = e.message || 'ролик не показан';
       break;
     }
-    
-    const tx = 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+    const m = (credit && credit.minutes) || GAME_MIN;
+    S.tokens -= EXCHANGE_COST;
+    S.minsToday += m;
+    totalMin += m;
+    done++;
+    synced = true;
+    applyAdCredit(credit);
     try {
-      const body = TG_INIT ? { initData: TG_INIT, tx } : { uid: ACCOUNT_UID, tx };
-      if (TG_INIT && DEVICE_UID) body.uid = DEVICE_UID;
-      
-      const res = await apiPost('/v1/bonus/game', body);
-      if (res.granted) {
-        const m = res.minutes || GAME_MIN;
-        S.tokens -= EXCHANGE_COST;
-        S.minsToday += m;
-        totalMin += m;
-        done++;
-        synced = true;
-        if (typeof res.remainingMin === 'number') S.serverMin = res.remainingMin;
-        if (typeof res.gameLeftToday === 'number') S.gameLeft = res.gameLeftToday;
-        
-        // В приложении Гатика сразу зачисляем минуты
-        try {
-          if (window.GatikaHost && typeof GatikaHost.gameMinutes === 'function') {
-            GatikaHost.gameMinutes(String(m));
-          }
-        } catch (e) {}
-      } else {
-        if (res.error === 'not_configured') stopMsg = 'сервер ещё не настроен';
-        else if (res.error === 'auth-expired') stopMsg = 'сессия Telegram устарела';
-        else if (res.error === 'bad_tx' || res.error === 'bad-auth') stopMsg = 'сервер не принял вход';
-        else if (res.reason === 'game-limit') { S.gameLeft = 0; stopMsg = 'дневной лимит'; }
-        else if (res.reason === 'already') stopMsg = 'этот обмен уже зачтён';
-        else stopMsg = 'обмен не прошёл: ' + (res.reason || 'ошибка');
-        break;
+      if (window.GatikaHost && typeof GatikaHost.gameMinutes === 'function') {
+        GatikaHost.gameMinutes(String(m));
       }
-    } catch (e) {
-      stopMsg = 'нет связи с сервером, попробуй ещё раз';
-      break;
-    }
-    if (S.gameLeft === null) break;
+    } catch (e) {}
+    // GAME_PER_DAY = 0: дневного потолка нет, цикл ограничен токенами.
+    if (S.gameLeft !== null && S.gameLeft <= 0) break;
   }
   
   exBusy = false;
