@@ -39,6 +39,7 @@
   .g .pl{position:absolute;top:16px;right:16px;font-size:11px;font-weight:900;background:rgba(0,0,0,.3);border-radius:9px;padding:5px 10px}
   .g.volna{background:linear-gradient(150deg,#7c3aed,#ff4d9d 85%)}
   .g.potok{background:linear-gradient(150deg,#0ea5b7,#7c3aed 85%)}
+  .g.traktir{background:linear-gradient(150deg,#b45309,#ffc53d 85%)}
   .g.soon{background:rgba(255,255,255,.05);border-style:dashed;justify-content:center;align-items:center;text-align:center;color:var(--dim)}
   .g.soon .em{filter:grayscale(1);opacity:.5}
   h2{font-size:11px;letter-spacing:1.6px;color:var(--dim);font-weight:800;text-transform:uppercase;margin:26px 0 12px}
@@ -69,6 +70,14 @@
         <div class="tg">Комбо-каналы, обмен минут, улучшения и офлайн-доход.</div>
       </div>
     </a>
+    <a class="g traktir" id="gTraktir" href="./traktir/">
+      <span class="pl">▶ Играть</span>
+      <div class="em">🍳</div>
+      <div>
+        <div class="nm">Трактир</div>
+        <div class="tg">Тайм-менеджмент: готовь, подавай, держи темп смены.</div>
+      </div>
+    </a>
     <div class="g soon">
       <div class="em">✨</div>
       <div><div class="nm">Скоро</div><div class="tg">Новая игра</div></div>
@@ -95,8 +104,9 @@
   function link(short){ return 'https://t.me/GatikaGames_bot/'+short+startapp; }
   if(w){ var gv=document.getElementById('gVolna'); if(gv) gv.href=link('volna');
          var gp=document.getElementById('gPotok'); if(gp) gp.href=link('potok');
+         var gt=document.getElementById('gTraktir'); if(gt) gt.href=link('traktir');
     // Запускаем игру именно как мини-аппу через API Telegram (не даём WebView открыть чат).
-    [gv,gp].forEach(function(el){ if(!el) return; el.addEventListener('click', function(ev){
+    [gv,gp,gt].forEach(function(el){ if(!el) return; el.addEventListener('click', function(ev){
       try{ if(window.Telegram&&window.Telegram.WebApp&&window.Telegram.WebApp.openTelegramLink){ ev.preventDefault(); window.Telegram.WebApp.openTelegramLink(el.href); } }catch(e){}
     }); }); }
 }catch(e){}})();
