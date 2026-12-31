@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Трактир</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root{ --gold:#ffc53d; --amber:#ff9f43; --green:#5fd48a; --red:#ff6b6b; --txt:#fff4e2; --dim:#c2a886; --line:rgba(255,211,138,.2); }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{margin:0;color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;overflow:hidden;
+    background:radial-gradient(120% 80% at 50% 0%, #3a2413 0%, #24160d 45%, #150d08 100%)}
+  .app{max-width:440px;margin:0 auto;height:100vh;height:100dvh;display:flex;flex-direction:column;position:relative;overflow:hidden}
+  header{display:flex;justify-content:space-between;align-items:center;padding:10px 14px 4px}
+  .logo{display:flex;align-items:center;gap:8px;font-weight:900;font-size:14px}
+  .logo b{width:26px;height:26px;border-radius:9px;display:grid;place-items:center;font-size:15px;
+    background:linear-gradient(135deg,var(--gold),var(--amber));color:#3a2413}
+  .bal{display:flex;gap:6px}
+  .pill{background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:11px;padding:4px 8px;font-weight:800;font-size:12px;white-space:nowrap}
+  .pill.gold{color:var(--gold)}
+  .view{display:none;padding:0 12px 10px}
+  .view.on{display:block;flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
+  .card{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:18px;padding:13px;margin-bottom:10px}
+  .h{font-size:10px;letter-spacing:1.3px;color:var(--dim);font-weight:800;margin:0 0 7px;text-transform:uppercase}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .s{font-size:12px;color:var(--dim)}
+  .btn{border:0;border-radius:14px;font-weight:900;font-size:15px;padding:13px;cursor:pointer;width:100%;color:#2a1a10;
+    background:linear-gradient(135deg,var(--gold),var(--amber));box-shadow:0 8px 22px rgba(255,159,67,.25);transition:transform .07s}
+  .btn:active{transform:scale(.975)}
+  .btn.ghost{background:rgba(255,255,255,.08);color:var(--txt);border:1px solid var(--line);box-shadow:none}
+  .btn:disabled{opacity:.45;cursor:default;box-shadow:none}
+  .ad{font-size:9px;font-weight:800;background:rgba(0,0,0,.3);border-radius:6px;padding:2px 6px;margin-left:5px;vertical-align:middle}
+  .hud{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;font-size:13px;font-weight:800}
+  .bar{height:6px;background:rgba(0,0,0,.35);border-radius:5px;overflow:hidden;margin-top:6px}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--amber));width:100%}
+  canvas#game{display:block;width:100%;height:auto;border-radius:18px;border:1px solid var(--line);box-shadow:0 12px 30px rgba(0,0,0,.35);background:#1b120b}
+  .hintbar{font-size:11px;color:var(--dim);text-align:center;padding:6px 4px 0;line-height:1.4}
+  .boosts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+  .boosts .btn{font-size:12px;padding:10px;background:rgba(255,255,255,.08);color:var(--txt);border:1px solid var(--line);box-shadow:none}
+
+  .tabbar{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:6px 12px calc(8px + env(safe-area-inset-bottom));
+    border-top:1px solid var(--line);background:rgba(0,0,0,.22)}
+  .tabbar div{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;border-radius:11px;font-size:10px;
+    font-weight:800;color:var(--dim);cursor:pointer}
+  .tabbar div .ic{font-size:16px}
+  .tabbar div.on{background:rgba(255,197,61,.14);color:var(--gold)}
+
+  .upg{display:flex;gap:10px;align-items:center;padding:9px 11px;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:13px;margin-bottom:8px}
+  .upg .ic{font-size:21px}
+  .upg .grow{flex:1}
+  .upg .nm{font-weight:800;font-size:13px}
+  .upg .ds{font-size:11px;color:var(--dim);margin-top:2px}
+  .upg .lv{font-size:11px;color:var(--gold);font-weight:800;margin-top:3px}
+  .buy{background:linear-gradient(135deg,var(--gold),var(--amber));border:0;border-radius:10px;padding:8px 10px;font-weight:900;font-size:12px;color:#2a1a10;cursor:pointer;white-space:nowrap}
+  .buy:disabled{opacity:.4}
+  .task{display:flex;align-items:center;gap:10px;padding:9px 11px;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:13px;margin-bottom:8px}
+  .task .nm{font-weight:800;font-size:13px}
+  .task .pg{font-size:11px;color:var(--dim);margin-top:2px}
+  .task .ig{font-size:21px}
+  .task.done{border-color:rgba(95,212,138,.5)}
+
+  #toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%) translateY(14px);opacity:0;pointer-events:none;
+    background:rgba(0,0,0,.85);border:1px solid var(--line);border-radius:12px;padding:9px 13px;font-size:12px;font-weight:700;
+    transition:all .18s;z-index:60;max-width:82vw;text-align:center}
+  #toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  #adOverlay,#tut{position:fixed;inset:0;background:rgba(0,0,0,.82);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
+  #adOverlay.on,#tut.on{display:flex}
+  .adbox{width:100%;max-width:340px;background:#1c130c;border:1px solid var(--line);border-radius:20px;padding:17px;position:relative}
+  .adbox .title{font-size:11px;letter-spacing:1.3px;color:var(--amber);font-weight:900}
+  .adplay{height:120px;border-radius:14px;background:linear-gradient(135deg,#2b1c11,#402a17);display:grid;place-items:center;margin:11px 0;position:relative;overflow:hidden}
+  .adplay .fake{font-size:13px;color:var(--dim);text-align:center;line-height:1.4;padding:0 12px}
+  .adplay .pbar{position:absolute;left:0;bottom:0;height:4px;background:var(--amber);width:0%}
+  .x{position:absolute;right:12px;top:9px;border:0;background:none;color:var(--dim);font-size:22px;cursor:pointer}
+  .note{font-size:10px;color:var(--dim);margin-top:8px;line-height:1.4}
+  .tut ul{margin:6px 0 10px 16px;padding:0;font-size:13px;line-height:1.7}
+  .summary .big{font-size:28px;font-weight:900;color:var(--gold)}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header>
+    <div class="logo"><b>🍺</b>Трактир</div>
+    <div class="bal">
+      <span class="pill gold" id="hCoins">🪙 0</span>
+      <span class="pill" id="hTokens">💎 0</span>
+      <span class="pill" id="hLvl">Ур. 1</span>
+    </div>
+  </header>
+
+  <section class="view on" id="v-shift">
+    <div id="shift-idle"></div>
+    <div id="shift-active" style="display:none"></div>
+    <div id="shift-summary" style="display:none"></div>
+  </section>
+  <section class="view" id="v-up"><div id="upBody"></div></section>
+  <section class="view" id="v-bonus"><div id="bonusBody"></div></section>
+  <section class="view" id="v-tasks"><div id="tasksBody"></div></section>
+  <section class="view" id="v-exchange">
+    <div class="card">
+      <div class="h">Обмен токенов на премиум-минуты</div>
+      <div class="s" id="exSub" style="margin-bottom:10px">Загрузка...</div>
+      <button class="btn" id="exBtn" onclick="doExchange()">Обменять</button>
+      <div class="s" style="margin-top:8px">Токены начисляются за обслуженных гостей: 1 токен за 10 монет.</div>
+      <div id="tgRow" style="display:none;margin-top:10px">
+        <a class="btn ghost" id="tgLink" href="#" style="text-decoration:none;display:block;text-align:center">Открыть в Telegram</a>
+        <div class="s" style="margin-top:6px">Минуты придут на счёт устройства</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="h">Текущий баланс</div>
+      <div class="row">
+        <div>
+          <div class="s">Токены Трактира</div>
+          <div style="font-size:20px;font-weight:900;color:var(--gold)" id="exTokens">💎 0</div>
+        </div>
+        <div style="text-align:right">
+          <div class="s">Минут в Гатике</div>
+          <div style="font-size:20px;font-weight:900;color:var(--green)" id="exMinutes">— мин</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <nav class="tabbar" id="tabbar">
+    <div data-tab="shift" class="on"><span class="ic">🍳</span>Смена</div>
+    <div data-tab="up"><span class="ic">🛠</span>Улучшить</div>
+    <div data-tab="bonus"><span class="ic">🎁</span>Бонусы</div>
+    <div data-tab="tasks"><span class="ic">📋</span>Задания</div>
+    <div data-tab="exchange"><span class="ic">💎</span>Обмен</div>
+  </nav>
+</div>
+
+<div id="adOverlay">
+  <div class="adbox">
+    <button class="x" id="adClose">×</button>
+    <div class="title">РЕКЛАМА · ЗАГЛУШКА</div>
+    <div class="adplay"><div class="fake">Здесь будет rewarded-ролик<br>AdsGram (video + reward)</div><div class="pbar" id="adPbar"></div></div>
+    <div class="s" id="adText">Смотрим ролик…</div>
+    <div style="height:10px"></div>
+    <button class="btn" id="adClaim" disabled>Забрать награду</button>
+    <div class="note">В продакшене: AdsGram Reward (blockId) + проверка награды на сервере (bonus.mjs). Сейчас это локальная заглушка.</div>
+  </div>
+</div>
+
+<div id="tut">
+  <div class="adbox">
+    <div class="title">КАК РАБОТАЕТ ТРАКТИР</div>
+    <ul>
+      <li>🚪 Гость входит в дверь, идёт к столу и садится — над ним появляется заказ (🍲 🥟 🍖 🥞) и полоска терпения.</li>
+      <li>👆 Тапни по гостю — официант <b>идёт к столику</b> принять заказ и возвращается к раздаче.</li>
+      <li>🍳 Повар готовит на плитах (полоса на плите). Готовое блюдо — на раздаче.</li>
+      <li>👆 Тапни по блюду на раздаче — официант берёт его и <b>несёт к столику</b>.</li>
+      <li>⏳ Ходьба занимает время. Не успел — гость уходит. Успел — монеты и чаевые (быстрая подача ×1.5).</li>
+    </ul>
+    <button class="btn" id="tutOk">Понятно, начинаем</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
